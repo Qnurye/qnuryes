@@ -1,5 +1,5 @@
-import { Body, Container, Head, Heading, Html, Link, Preview, Tailwind, Text } from '@react-email/components';
 import type React from 'react';
+import { Body, Container, Head, Heading, Html, Link, Preview, Tailwind, Text } from 'react-email';
 import Fonts from '@/emails/_components/Fonts';
 import { en } from '@/i18n/en';
 import { zhCN } from '@/i18n/zh-cn';

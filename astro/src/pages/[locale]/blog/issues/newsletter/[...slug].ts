@@ -1,6 +1,7 @@
 import { getCollection } from 'astro:content';
 import type { APIRoute, GetStaticPathsResult } from 'astro';
 import { getI18nPaths } from '@/i18n';
+import { getIssues } from '@/lib/issues';
 import { dateToIssue } from '@/lib/utils';
 
 export const GET: APIRoute = async ({ params }) => {
@@ -30,17 +31,12 @@ export const GET: APIRoute = async ({ params }) => {
 };
 
 export async function getStaticPaths(): Promise<GetStaticPathsResult> {
-  const issues = (await getCollection('blog')).reduce((acc, post) => {
-    const issue = dateToIssue(post.data.created_at);
-    acc = acc || [];
-    acc.unshift(issue);
-    return acc;
-  }, [] as string[]);
+  const issues = await getIssues();
 
   return issues.flatMap((issue) =>
-    getI18nPaths().map((i18nPath) => ({
+    getI18nPaths().map(({ params }) => ({
       params: {
-        locale: i18nPath.params.locale,
+        locale: params.locale,
         slug: issue,
       },
     })),

@@ -15,4 +15,8 @@ export class BaseHandler {
   protected getCountryCode(c: Context): string {
     return c.req.header('CF-IPCountry') || 'Moon';
   }
+
+  protected getIdParam(c: Context): number {
+    return Number.parseInt(c.req.param('id') ?? '', 10);
+  }
 }

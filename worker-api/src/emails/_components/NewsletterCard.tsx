@@ -1,5 +1,5 @@
-import { Button, Heading, Hr, Link, Markdown, Section, Text } from '@react-email/components';
 import type React from 'react';
+import { Button, Heading, Hr, Link, Markdown, Section, Text } from 'react-email';
 
 export interface NewsletterCardProps {
   url: string;

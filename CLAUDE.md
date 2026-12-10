@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Personal website and API monorepo for qnury.es. Three pnpm workspace packages:
 
-- **`astro/`** — Astro 5 SSG frontend with React 19, Tailwind CSS 4, shadcn/ui
+- **`astro/`** — Astro 7 SSG frontend with React 19, Tailwind CSS 4, shadcn/ui
 - **`worker-api/`** — Cloudflare Workers API (Hono + D1 + KV + Resend)
 - **`shared/`** — Shared types and constants (reaction emojis, KV prefixes, rate limits)
 

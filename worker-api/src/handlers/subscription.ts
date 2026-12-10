@@ -2,7 +2,7 @@ import type { KVNamespace } from '@cloudflare/workers-types';
 import type { Context } from 'hono';
 import { Resend } from 'resend';
 import Subscribe from '@/emails/Subscribe';
-import type { Env } from '@/types';
+import { type Env, subscriptionRequestSchema } from '@/types';
 
 export class SubscriptionHandler {
   private kv: KVNamespace;
@@ -14,9 +14,14 @@ export class SubscriptionHandler {
   }
 
   async subscribe(c: Context): Promise<Response> {
-    try {
-      const { email, name, locale } = await c.req.json();
+    const parsed = subscriptionRequestSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: 'Invalid subscription request' }, 400);
+    }
 
+    const { email, name, locale } = parsed.data;
+
+    try {
       const token = crypto.randomUUID();
       const confirmationLink = `${c.env.BASE_URL}/subscription/confirmation?token=${token}`;
 
@@ -24,7 +29,7 @@ export class SubscriptionHandler {
 
       const emailReact = Subscribe({
         firstName: name,
-        locale: locale as 'zh-cn' | 'en' | 'zh-tw',
+        locale,
         url: confirmationLink,
       });
 

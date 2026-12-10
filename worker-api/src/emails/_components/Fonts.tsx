@@ -1,5 +1,5 @@
-import { Font } from '@react-email/components';
 import type React from 'react';
+import { Font } from 'react-email';
 
 export const Fonts = (): React.ReactElement => (
   <>

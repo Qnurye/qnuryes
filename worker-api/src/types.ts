@@ -63,6 +63,12 @@ export interface Env {
 
 export type { GuestbookSubmission, ReactionCounts } from '@qnury-es/shared';
 
+export const subscriptionRequestSchema = z.object({
+  email: z.email(),
+  name: z.string().optional(),
+  locale: z.enum(['en', 'zh-cn', 'zh-tw']).default('en'),
+});
+
 export const guestbookSubmitSchema = z.object({
   nickname: z.string().min(1).max(50),
   email: z.string().email().optional(),
