@@ -9,7 +9,7 @@ const { color, foregroundColor } = avatar ? await getImagePalette(avatar) : DEFA
 ---
 
 <a
-  class={cn('relative group block max-w-72 *:transition-all *:duration-500 border-2 rounded', className)}
+  class={cn('relative group block max-w-72 overflow-hidden border-2 rounded', className)}
   href={url}
   data-umami-event="friend_card_click"
   data-umami-event-name={name}
@@ -19,27 +19,44 @@ const { color, foregroundColor } = avatar ? await getImagePalette(avatar) : DEFA
     border-color: ${color};
   `}
 >
-  <img src={avatar} alt={name} class="min-w-64" loading="lazy" decoding="async" />
+  <img
+    src={avatar}
+    alt={name}
+    loading="lazy"
+    decoding="async"
+    class={'min-w-64 scale-100 motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-spring'
+      + ' motion-safe:group-hover:scale-[1.03]'}
+  />
   <div
-    class={'flex flex-col justify-end p-2 absolute size-full top-0 left-0 z-10 overflow-hidden transition-all'
-      + ' duration-500'
-      + ' group-hover:bg-(--vibrant-color)'}
+    class={'flex flex-col justify-end p-2 absolute size-full top-0 left-0 z-10 overflow-hidden'
+      + ' transition-colors duration-480 ease-spring group-hover:bg-(--vibrant-color)'}
   >
     <div class="translate-y-full">
       <div
-        class={'flex flex-col justify-end gap-2 text-(--vibrant-color)'
-          + ' group-hover:text-(--vibrant-foreground) transition-all *:transition-all z-10'
-          + ' group-hover:-translate-y-full *:duration-500 duration-500'}
+        class={cn(
+          'flex flex-col justify-end gap-2 text-(--vibrant-color) group-hover:text-(--vibrant-foreground) z-10',
+          'transition-[color,translate] duration-480 ease-spring motion-reduce:transition-none',
+          'translate-y-0 group-hover:-translate-y-full',
+        )}
       >
-        <p class={'text-3xl -translate-y-full group-hover:translate-y-0 group-hover:text-xl'
-          + ' group-hover:text-ellipsis group-hover:overflow-hidden font-serif'}
+        <p
+          class={cn(
+            'text-3xl font-serif origin-bottom-left -translate-y-full scale-100',
+            'transition-[translate,scale] duration-480 ease-spring motion-reduce:transition-none',
+            'group-hover:translate-y-0 group-hover:scale-[0.6667]',
+          )}
         >
           {name}
         </p>
-        <div class="grow overflow-hidden max-h-24 line-clamp-3">
+        <div
+          class={'isolate grow overflow-hidden max-h-24 line-clamp-3 opacity-0 transition-opacity duration-480'
+            + ' ease-spring group-hover:opacity-100'}
+        >
           <Fragment set:html={renderMarkdown(description)} />
         </div>
-        <p class="font-mono">{url}</p>
+        <p class="isolate font-mono opacity-0 transition-opacity duration-480 ease-spring group-hover:opacity-100">
+          {url}
+        </p>
       </div>
     </div>
   </div>

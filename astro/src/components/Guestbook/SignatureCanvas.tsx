@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { trackEvent } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 
-// Aspect ratios for landscape and portrait orientations.
 const LANDSCAPE_RATIO = 3 / 2;
 const PORTRAIT_RATIO = 1 / 1;
 
@@ -67,41 +66,17 @@ function getSvgPathFromStroke(stroke: number[][]): string {
   return d.join(' ');
 }
 
-function renderStrokesToCanvas(
-  canvas: HTMLCanvasElement,
-  allStrokes: Point[][],
-  strokeScale: number,
-  currentStroke?: Point[],
-): void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
+function fillStroke(ctx: CanvasRenderingContext2D, points: Point[], strokeScale: number, color: string): void {
+  const outline = getStroke(
+    points.map((p) => [p.x, p.y, p.pressure]),
+    getStrokeOptions(strokeScale),
+  );
+  const pathData = getSvgPathFromStroke(outline);
+  if (!pathData) {
     return;
   }
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const color = getComputedStyle(canvas).color || '#000';
-  const opts = getStrokeOptions(strokeScale);
-
-  const render = (points: Point[]) => {
-    const stroke = getStroke(
-      points.map((p) => [p.x, p.y, p.pressure]),
-      opts,
-    );
-    const pathData = getSvgPathFromStroke(stroke);
-    if (!pathData) {
-      return;
-    }
-    const path = new Path2D(pathData);
-    ctx.fillStyle = color;
-    ctx.fill(path);
-  };
-
-  for (const s of allStrokes) {
-    render(s);
-  }
-  if (currentStroke && currentStroke.length > 0) {
-    render(currentStroke);
-  }
+  ctx.fillStyle = color;
+  ctx.fill(new Path2D(pathData));
 }
 
 function computeOutput(allStrokes: Point[][], strokeScale: number): SignatureData | null {
@@ -167,19 +142,72 @@ function SignatureCanvas({
   className,
 }: SignatureCanvasProps): React.ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const staticCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<Point[][]>([]);
   const currentStrokeRef = useRef<Point[]>([]);
   const isDrawingRef = useRef(false);
-  // strokeScale tracks the DPR-aware scale at which strokes were recorded,
-  // so computeOutput uses the same stroke size as the canvas rendering.
   const strokeScaleRef = useRef(1);
+  const inkColorRef = useRef('#000');
+  const frameRef = useRef(0);
+  const pointerMapRef = useRef({ left: 0, top: 0, scaleX: 1, scaleY: 1 });
 
   const [strokeCount, setStrokeCount] = useState(0);
 
-  // ResizeObserver: sets canvas resolution from the container and picks the
-  // aspect ratio based on whether the viewport is landscape or portrait.
-  // Strokes are NOT rescaled — clearing on resize would confuse users, and
-  // the SVG output is auto-cropped via bbox so the extra space is harmless.
+  const getStaticCanvas = useCallback((): HTMLCanvasElement => {
+    staticCanvasRef.current ??= document.createElement('canvas');
+    return staticCanvasRef.current;
+  }, []);
+
+  const present = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) {
+      return;
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(getStaticCanvas(), 0, 0);
+    if (currentStrokeRef.current.length > 0) {
+      fillStroke(ctx, currentStrokeRef.current, strokeScaleRef.current, inkColorRef.current);
+    }
+  }, [getStaticCanvas]);
+
+  const rebuildStaticLayer = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    const staticCanvas = getStaticCanvas();
+    if (staticCanvas.width !== canvas.width || staticCanvas.height !== canvas.height) {
+      staticCanvas.width = canvas.width;
+      staticCanvas.height = canvas.height;
+    }
+    const ctx = staticCanvas.getContext('2d');
+    if (!ctx) {
+      return;
+    }
+    inkColorRef.current = getComputedStyle(canvas).color || '#000';
+    ctx.clearRect(0, 0, staticCanvas.width, staticCanvas.height);
+    for (const stroke of strokesRef.current) {
+      fillStroke(ctx, stroke, strokeScaleRef.current, inkColorRef.current);
+    }
+    present();
+  }, [getStaticCanvas, present]);
+
+  const cancelFrame = useCallback(() => {
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
+  }, []);
+
+  const scheduleFrame = useCallback(() => {
+    if (frameRef.current) {
+      return;
+    }
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      present();
+    });
+  }, [present]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) {
@@ -197,55 +225,29 @@ function SignatureCanvas({
         canvas.width = Math.round(cssW * dpr);
         canvas.height = Math.round(cssH * dpr);
         canvas.style.height = `${cssH}px`;
-
         strokeScaleRef.current = dpr;
-
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-        }
-        renderStrokesToCanvas(canvas, strokesRef.current, strokeScaleRef.current);
+        rebuildStaticLayer();
       }
     });
 
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, []);
+  }, [rebuildStaticLayer]);
 
-  // Re-render on theme changes (light/dark).
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) {
-      return;
-    }
-    const observer = new MutationObserver(() => {
-      renderStrokesToCanvas(canvas, strokesRef.current, strokeScaleRef.current);
-    });
+    const observer = new MutationObserver(rebuildStaticLayer);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => observer.disconnect();
-  }, []);
+  }, [rebuildStaticLayer]);
 
-  const redraw = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) {
-      return;
-    }
-    renderStrokesToCanvas(canvas, strokesRef.current, strokeScaleRef.current, currentStrokeRef.current);
-  }, []);
+  useEffect(() => cancelFrame, [cancelFrame]);
 
-  // Map a pointer event into canvas pixel coordinates.
-  const getPointerPos = useCallback((e: React.PointerEvent<HTMLCanvasElement>): Point => {
-    const canvas = canvasRef.current;
-    if (!canvas) {
-      return { x: 0, y: 0, pressure: 0.5 };
-    }
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
+  const toPoint = useCallback((event: PointerEvent): Point => {
+    const { left, top, scaleX, scaleY } = pointerMapRef.current;
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
-      pressure: e.pressure || 0.5,
+      x: (event.clientX - left) * scaleX,
+      y: (event.clientY - top) * scaleY,
+      pressure: event.pressure || 0.5,
     };
   }, []);
 
@@ -257,11 +259,18 @@ function SignatureCanvas({
         return;
       }
       canvas.setPointerCapture(e.pointerId);
+      const rect = canvas.getBoundingClientRect();
+      pointerMapRef.current = {
+        left: rect.left,
+        top: rect.top,
+        scaleX: canvas.width / rect.width,
+        scaleY: canvas.height / rect.height,
+      };
       isDrawingRef.current = true;
-      currentStrokeRef.current = [getPointerPos(e)];
-      redraw();
+      currentStrokeRef.current = [toPoint(e.nativeEvent)];
+      scheduleFrame();
     },
-    [getPointerPos, redraw],
+    [toPoint, scheduleFrame],
   );
 
   const handlePointerMove = useCallback(
@@ -270,10 +279,14 @@ function SignatureCanvas({
         return;
       }
       e.preventDefault();
-      currentStrokeRef.current.push(getPointerPos(e));
-      redraw();
+      const coalesced = e.nativeEvent.getCoalescedEvents?.() ?? [];
+      const samples = coalesced.length > 0 ? coalesced : [e.nativeEvent];
+      for (const sample of samples) {
+        currentStrokeRef.current.push(toPoint(sample));
+      }
+      scheduleFrame();
     },
-    [getPointerPos, redraw],
+    [toPoint, scheduleFrame],
   );
 
   const handlePointerUp = useCallback(() => {
@@ -281,15 +294,22 @@ function SignatureCanvas({
       return;
     }
     isDrawingRef.current = false;
-    const finished = [...currentStrokeRef.current];
+    cancelFrame();
+    const finished = currentStrokeRef.current;
     currentStrokeRef.current = [];
-    if (finished.length > 0) {
-      strokesRef.current = [...strokesRef.current, finished];
-      setStrokeCount(strokesRef.current.length);
-      onSignatureChange(computeOutput(strokesRef.current, strokeScaleRef.current));
-      redraw();
+    if (finished.length === 0) {
+      present();
+      return;
     }
-  }, [redraw, onSignatureChange]);
+    strokesRef.current = [...strokesRef.current, finished];
+    const staticCtx = getStaticCanvas().getContext('2d');
+    if (staticCtx) {
+      fillStroke(staticCtx, finished, strokeScaleRef.current, inkColorRef.current);
+    }
+    present();
+    setStrokeCount(strokesRef.current.length);
+    onSignatureChange(computeOutput(strokesRef.current, strokeScaleRef.current));
+  }, [cancelFrame, getStaticCanvas, present, onSignatureChange]);
 
   const handleUndo = useCallback(() => {
     trackEvent('guestbook_signature_undo');
@@ -297,16 +317,16 @@ function SignatureCanvas({
     const count = strokesRef.current.length;
     setStrokeCount(count);
     onSignatureChange(count > 0 ? computeOutput(strokesRef.current, strokeScaleRef.current) : null);
-    redraw();
-  }, [redraw, onSignatureChange]);
+    rebuildStaticLayer();
+  }, [rebuildStaticLayer, onSignatureChange]);
 
   const handleClear = useCallback(() => {
     trackEvent('guestbook_signature_clear');
     strokesRef.current = [];
     setStrokeCount(0);
     onSignatureChange(null);
-    redraw();
-  }, [redraw, onSignatureChange]);
+    rebuildStaticLayer();
+  }, [rebuildStaticLayer, onSignatureChange]);
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>

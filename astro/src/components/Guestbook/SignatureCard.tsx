@@ -21,9 +21,7 @@ function SignatureCard({ entry, locale }: SignatureCardProps): React.ReactElemen
     <div className={cn('break-inside-avoid rounded-lg border bg-card p-4 shadow-sm')}>
       <svg
         viewBox={`${bbox.x} ${bbox.y} ${bbox.width} ${bbox.height}`}
-        width="100%"
-        height="auto"
-        className="mb-3"
+        className="mb-3 h-auto w-full"
         aria-label={t('guestbook.wall.signature_by', { name: entry.nickname })}
       >
         <path d={entry.signature_svg} fill="currentColor" />

@@ -55,7 +55,7 @@ const newsletterMessages = pickMessages(t, NEWSLETTER_MESSAGE_KEYS);
       </span>
     </div>
   </div>
-  <div class="w-full flex flex-row justify-center gap-8 h-2 overflow-auto">
+  <div class="w-full flex flex-row justify-center gap-8 h-2 overflow-hidden">
     {Array(12).fill({}).map((_, __) =>
       (<Image src={tail} alt="" />),
     )}
@@ -63,12 +63,6 @@ const newsletterMessages = pickMessages(t, NEWSLETTER_MESSAGE_KEYS);
 </footer>
 
 <style is:global>
-  @property --glow-angle {
-    syntax: '<angle>';
-    initial-value: 0deg;
-    inherits: false;
-  }
-
   @keyframes mailbox-wiggle {
     0%, 100% { transform: rotate(0deg) translateY(0); }
     10% { transform: rotate(-14deg) translateY(-2px); }
@@ -79,74 +73,31 @@ const newsletterMessages = pickMessages(t, NEWSLETTER_MESSAGE_KEYS);
     60% { transform: rotate(2deg); }
   }
 
-  .newsletter-trigger:hover .newsletter-icon {
-    animation: mailbox-wiggle 0.7s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-  }
-
-  .newsletter-spotlight {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    pointer-events: none;
-    background: rgba(0, 0, 0, 0.85);
-    opacity: 0;
-
-    -webkit-mask-image:
-      radial-gradient(circle at var(--s1x, 0px) var(--s1y, 0px),
-        transparent var(--sr, 1000px), black calc(var(--sr, 1000px) + 50px)),
-      radial-gradient(circle at var(--s2x, 100vw) var(--s2y, 0px),
-        transparent var(--sr, 1000px), black calc(var(--sr, 1000px) + 50px)),
-      radial-gradient(circle at var(--s3x, 0px) var(--s3y, 100vh),
-        transparent var(--sr, 1000px), black calc(var(--sr, 1000px) + 50px)),
-      radial-gradient(circle at var(--s4x, 100vw) var(--s4y, 100vh),
-        transparent var(--sr, 1000px), black calc(var(--sr, 1000px) + 50px));
-    mask-image:
-      radial-gradient(circle at var(--s1x, 0px) var(--s1y, 0px),
-        transparent var(--sr, 1000px), black calc(var(--sr, 1000px) + 50px)),
-      radial-gradient(circle at var(--s2x, 100vw) var(--s2y, 0px),
-        transparent var(--sr, 1000px), black calc(var(--sr, 1000px) + 50px)),
-      radial-gradient(circle at var(--s3x, 0px) var(--s3y, 100vh),
-        transparent var(--sr, 1000px), black calc(var(--sr, 1000px) + 50px)),
-      radial-gradient(circle at var(--s4x, 100vw) var(--s4y, 100vh),
-        transparent var(--sr, 1000px), black calc(var(--sr, 1000px) + 50px));
-
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
-  }
-
-  /* --- Container: slides in from the right (dark zone → illuminated zone) --- */
   @keyframes slide-in-click-it {
     0% {
       opacity: 0;
-      transform: translateY(-50%) translateX(100px);
-      filter: blur(6px);
+      transform: translate(100px, -50%);
     }
     40% {
       opacity: 1;
-      filter: blur(0);
     }
     100% {
       opacity: 1;
-      transform: translateY(-50%) translateX(8px);
-      filter: blur(0);
+      transform: translate(8px, -50%);
     }
   }
 
-  /* --- Individual letter: fade-up with deblur --- */
   @keyframes click-it-letter-in {
     from {
       opacity: 0;
-      transform: translateY(5px);
-      filter: blur(3px);
+      transform: translateY(6px) scale(0.92);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
-      filter: blur(0);
+      transform: translateY(0) scale(1);
     }
   }
 
-  /* --- Arrow: bouncing pulse after settling --- */
   @keyframes arrow-bounce {
     0%, 100% {
       transform: translateX(0);
@@ -158,57 +109,84 @@ const newsletterMessages = pickMessages(t, NEWSLETTER_MESSAGE_KEYS);
     }
   }
 
-  /* Continuous rotation of the gradient around the border */
-  @keyframes glow-rotate {
-    from { --glow-angle: 0deg; }
-    to { --glow-angle: 360deg; }
+  @keyframes glow-spin {
+    to { rotate: 1turn; }
   }
 
-  /* Breathing pulse on the outer glow shadow */
   @keyframes glow-breathe {
     0%, 100% {
-      box-shadow:
-        0 0 8px 2px oklch(0.7 0.2 0 / 0.3),
-        0 0 16px 4px oklch(0.7 0.2 150 / 0.15);
+      opacity: 0.45;
+      transform: scale(0.97);
     }
     50% {
-      box-shadow:
-        0 0 14px 4px oklch(0.7 0.2 270 / 0.5),
-        0 0 28px 8px oklch(0.7 0.2 60 / 0.25);
+      opacity: 0.85;
+      transform: scale(1.05);
     }
   }
 
-  .click-it-text {
-    animation: slide-in-click-it 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    text-shadow: 0 0 8px oklch(1 0 0 / 0.4);
+  .newsletter-icon {
+    transform: rotate(0deg) translateY(0);
   }
 
-  .click-it-letter {
-    display: inline-block;
+  .newsletter-trigger:hover .newsletter-icon {
+    animation: mailbox-wiggle 0.7s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+
+  .newsletter-spotlight {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 40;
+    pointer-events: none;
     opacity: 0;
-    animation: click-it-letter-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    /* animation-delay set inline via style prop */
+    transition: opacity 280ms var(--ease-spring);
   }
 
-  .click-it-arrow {
-    display: inline-block;
-    animation: arrow-bounce 1s ease-in-out 800ms infinite;
-    text-shadow: 0 0 10px oklch(1 0 0 / 0.6);
+  .newsletter-spotlight[data-active] {
+    opacity: 1;
+    transition-duration: 400ms;
+  }
+
+  .newsletter-trigger-wrap {
+    z-index: 0;
+  }
+
+  .newsletter-trigger-wrap[data-glow] {
+    z-index: 50;
   }
 
   .newsletter-trigger {
     position: relative;
-    isolation: isolate;
-    transition: border-color 0.3s ease, box-shadow 0.5s ease;
+    transition:
+      border-color 300ms var(--ease-spring),
+      transform 300ms var(--ease-spring);
   }
 
-  .newsletter-trigger::before {
-    content: '';
+  .newsletter-ring,
+  .newsletter-halo {
     position: absolute;
     inset: -3px;
     border-radius: calc(var(--radius-md) + 3px);
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 500ms var(--ease-spring);
+  }
+
+  .newsletter-ring {
+    overflow: hidden;
+  }
+
+  .newsletter-ring::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 150%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
     background: conic-gradient(
-      from var(--glow-angle),
       oklch(0.7 0.25 30),
       oklch(0.8 0.2 80),
       oklch(0.75 0.2 150),
@@ -217,62 +195,99 @@ const newsletterMessages = pickMessages(t, NEWSLETTER_MESSAGE_KEYS);
       oklch(0.7 0.25 340),
       oklch(0.7 0.25 30)
     );
-    z-index: -2;
-    opacity: 0;
-    transition: opacity 0.5s ease;
   }
 
-  .newsletter-trigger::after {
+  .newsletter-ring::after {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: 3px;
     border-radius: var(--radius-md);
     background: var(--background);
-    z-index: -1;
-    opacity: 0;
-    transition: opacity 0.5s ease;
   }
 
-  .newsletter-glow {
-    border-color: transparent !important;
-    animation: glow-breathe 2s ease-in-out infinite;
+  .newsletter-halo {
+    inset: -4px;
+    filter: blur(12px);
+    background: conic-gradient(
+      from 90deg,
+      oklch(0.7 0.2 0),
+      oklch(0.7 0.2 60),
+      oklch(0.7 0.2 150),
+      oklch(0.7 0.2 270),
+      oklch(0.7 0.2 0)
+    );
   }
 
-  .newsletter-glow::before {
-    animation: glow-rotate 3s linear infinite;
+  [data-glow] .newsletter-trigger {
+    border-color: transparent;
+    background-clip: padding-box;
   }
 
-  .newsletter-glow::before,
-  .newsletter-glow::after {
+  [data-glow] .newsletter-ring {
     opacity: 1;
   }
 
+  [data-glow] .newsletter-ring::before {
+    animation: glow-spin 3s linear infinite;
+  }
+
+  [data-glow] .newsletter-halo {
+    animation: glow-breathe 2s ease-in-out infinite;
+  }
+
+  .click-it-text {
+    visibility: hidden;
+    transform: translate(8px, -50%);
+    text-shadow: 0 0 8px oklch(1 0 0 / 0.4);
+  }
+
+  .click-it-letter {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(0) scale(1);
+  }
+
+  .click-it-arrow {
+    display: inline-block;
+    transform: translateX(0);
+    text-shadow: 0 0 10px oklch(1 0 0 / 0.6);
+  }
+
+  [data-phase='settled'] .click-it-text {
+    visibility: visible;
+    animation: slide-in-click-it 600ms var(--ease-spring) both;
+  }
+
+  [data-phase='settled'] .click-it-letter {
+    animation: click-it-letter-in 300ms var(--ease-spring) both;
+  }
+
+  [data-phase='settled'] .click-it-arrow {
+    animation: arrow-bounce 1s ease-in-out 800ms infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .newsletter-trigger:hover .newsletter-icon {
+    .newsletter-trigger:hover .newsletter-icon,
+    [data-glow] .newsletter-ring::before,
+    [data-glow] .newsletter-halo,
+    [data-phase='settled'] .click-it-text,
+    [data-phase='settled'] .click-it-arrow {
       animation: none;
     }
-    .newsletter-spotlight {
-      transition: none;
-    }
-    .click-it-text {
-      animation: none;
-    }
-    .click-it-letter {
+
+    [data-phase='settled'] .click-it-letter {
       animation: none;
       opacity: 1;
     }
-    .click-it-arrow {
-      animation: none;
+
+    .newsletter-spotlight,
+    .newsletter-ring,
+    .newsletter-halo {
+      transition: none;
     }
-    .newsletter-glow {
-      animation: none;
-      border-color: oklch(0.7 0.2 270) !important;
-      box-shadow: 0 0 8px 2px oklch(0.7 0.2 270 / 0.3);
-    }
-    .newsletter-glow::before {
-      animation: none;
-      --glow-angle: 135deg;
-      opacity: 0;
+
+    [data-glow] .newsletter-halo {
+      opacity: 0.5;
     }
   }
 </style>

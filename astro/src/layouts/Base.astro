@@ -182,25 +182,59 @@ const loadsCjkFonts = currentLocale === 'zh-cn' || currentLocale === 'zh-tw';
   </head>
   <body class="px-1 sm:px-2 md:px-4 lg:px-8 size-full">
     <Nav />
-    <main class={cn(className, 'min-h-screen scroll-smooth max-w-full px-4 sm:px-6 md:px-12 lg:px-24')}>
+    <main class={cn(className, 'min-h-screen max-w-full px-4 sm:px-6 md:px-12 lg:px-24')}>
       <slot />
     </main>
     <Footer />
     <script>
       import { observeUntilAborted, onPageReady } from '@/lib/lifecycle';
 
+      const REVEAL_SETTLE_MS = 1200;
+
+      const revealWithLayer = (element: HTMLElement, signal: AbortSignal): void => {
+        element.style.willChange = 'transform, opacity';
+
+        const release = (): void => {
+          window.clearTimeout(fallback);
+          element.removeEventListener('transitionend', onTransitionEnd);
+          element.removeEventListener('transitioncancel', onTransitionEnd);
+          signal.removeEventListener('abort', release);
+          element.style.removeProperty('will-change');
+        };
+
+        const onTransitionEnd = (event: TransitionEvent): void => {
+          if (event.target === element) {
+            release();
+          }
+        };
+
+        const fallback = window.setTimeout(release, REVEAL_SETTLE_MS);
+        element.addEventListener('transitionend', onTransitionEnd);
+        element.addEventListener('transitioncancel', onTransitionEnd);
+        signal.addEventListener('abort', release, { once: true });
+        requestAnimationFrame(() => element.classList.add('animated'));
+      };
+
       onPageReady((signal) => {
-        const targets = document.querySelectorAll('[data-animate]');
+        const targets = document.querySelectorAll<HTMLElement>('[data-animate]');
         if (!targets.length) {
           return;
         }
 
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
         const animateObserver = new IntersectionObserver(
           (entries) => {
             for (const entry of entries) {
-              if (entry.isIntersecting) {
-                entry.target.classList.add('animated');
-                animateObserver.unobserve(entry.target);
+              if (!entry.isIntersecting) {
+                continue;
+              }
+              const element = entry.target as HTMLElement;
+              animateObserver.unobserve(element);
+              if (reducedMotion) {
+                element.classList.add('animated');
+              } else {
+                revealWithLayer(element, signal);
               }
             }
           },

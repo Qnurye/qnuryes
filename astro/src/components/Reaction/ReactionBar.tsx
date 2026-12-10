@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Messages } from '@/i18n';
 import { trackEvent } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
@@ -59,6 +59,25 @@ function ReactionBar({ postSlug, messages }: ReactionBarProps): React.ReactEleme
   const [particles, setParticles] = useState<BurstParticle[]>([]);
   const particleId = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const timersRef = useRef(new Set<number>());
+
+  const schedule = useCallback((callback: () => void, delay: number) => {
+    const timer = window.setTimeout(() => {
+      timersRef.current.delete(timer);
+      callback();
+    }, delay);
+    timersRef.current.add(timer);
+  }, []);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of timers) {
+        window.clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
 
   const handleClick = useCallback(
     (emoji: ReactionEmoji, e: React.MouseEvent<HTMLButtonElement>) => {
@@ -67,17 +86,14 @@ function ReactionBar({ postSlug, messages }: ReactionBarProps): React.ReactEleme
         return;
       }
 
-      // Track previous count for tick animation
       if (counts) {
         setPrevCounts((p) => ({ ...p, [emoji.label]: counts[emoji.label] || 0 }));
       }
 
-      // Release pressed → trigger spring bounce
       setPressedLabel(null);
       setClickedLabel(emoji.label);
-      setTimeout(() => setClickedLabel(null), 400);
+      schedule(() => setClickedLabel(null), 420);
 
-      // Emoji burst particles (capped at MAX_PARTICLES concurrent)
       const rect = e.currentTarget.getBoundingClientRect();
       const containerRect = containerRef.current?.getBoundingClientRect();
       if (containerRect) {
@@ -103,7 +119,7 @@ function ReactionBar({ postSlug, messages }: ReactionBarProps): React.ReactEleme
               rotation: (Math.random() - 0.5) * 120,
             });
           }
-          setTimeout(() => {
+          schedule(() => {
             setParticles((p) => p.filter((pp) => !newParticles.some((np) => np.id === pp.id)));
           }, 850);
           return [...current, ...newParticles];
@@ -113,7 +129,7 @@ function ReactionBar({ postSlug, messages }: ReactionBarProps): React.ReactEleme
       trackEvent('reaction_click', { emoji: emoji.emoji, post: postSlug });
       react(emoji);
     },
-    [counts, rateLimited, react, postSlug],
+    [counts, rateLimited, react, postSlug, schedule],
   );
 
   return (
@@ -180,7 +196,6 @@ function ReactionBar({ postSlug, messages }: ReactionBarProps): React.ReactEleme
         })}
       </div>
 
-      {/* Rate limit message */}
       <div
         className={cn(
           'mt-3 select-none text-center text-muted-foreground text-sm transition-opacity duration-300',
@@ -190,7 +205,6 @@ function ReactionBar({ postSlug, messages }: ReactionBarProps): React.ReactEleme
         {t('reaction.rate_limited')} 😄
       </div>
 
-      {/* Burst particles */}
       {particles.map((p) => {
         const tx = Math.cos(p.angle) * p.distance;
         const ty = Math.sin(p.angle) * p.distance;
