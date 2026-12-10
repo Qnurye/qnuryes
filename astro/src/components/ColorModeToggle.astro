@@ -1,0 +1,71 @@
+---
+import { CircleIcon, Moon, Sun } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+interface Props {
+  id: string;
+  t: {
+    label: string;
+    light: string;
+    dark: string;
+    system: string;
+    toggle: string;
+  };
+}
+
+const { id, t } = Astro.props;
+const menuId = `theme-menu-${id}`;
+const anchorName = `--theme-toggle-${id}`;
+const options = [
+  { value: 'light', label: t.light },
+  { value: 'dark', label: t.dark },
+  { value: 'system', label: t.system },
+];
+---
+
+<button
+  type="button"
+  popovertarget={menuId}
+  aria-haspopup="menu"
+  class={cn(
+    buttonVariants({ variant: 'outline', size: 'sm' }),
+    'border-contrast transition-colors hover:bg-contrast hover:text-contrast-foreground',
+  )}
+  style={`anchor-name: ${anchorName}`}
+>
+  <Sun className="size-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+  <Moon className="absolute size-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+  <span class="sr-only">{t.toggle}</span>
+</button>
+<div
+  id={menuId}
+  popover="auto"
+  role="menu"
+  aria-label={t.label}
+  class="anchored-popover w-56 min-w-[8rem] overflow-y-auto overflow-x-hidden rounded border border-foreground bg-popover p-1 font-sans text-popover-foreground"
+  style={`position-anchor: ${anchorName}`}
+>
+  <div class="px-2 py-1.5 font-medium text-sm">{t.label}</div>
+  <div role="separator" class="-mx-1 my-1 h-px bg-border"></div>
+  {options.map(({ value, label }) => (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked="false"
+      data-theme-option={value}
+      data-umami-event="nav_theme_change"
+      data-umami-event-theme={value}
+      class={cn(
+        'group relative flex w-full cursor-pointer select-none items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm',
+        'outline-hidden hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent',
+        'focus-visible:text-accent-foreground',
+      )}
+    >
+      <span class="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+        <CircleIcon className="invisible size-2 fill-current group-aria-checked:visible" />
+      </span>
+      {label}
+    </button>
+  ))}
+</div>

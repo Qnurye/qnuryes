@@ -4,7 +4,7 @@ import Base from '@/layouts/Base.astro';
 export { getI18nPaths as getStaticPaths } from '@/i18n';
 
 import { type CollectionEntry, getCollection } from 'astro:content';
-import Accordions from '@/components/Accordions';
+import Accordions from '@/components/Accordions.astro';
 import Friend from '@/components/Friend.astro';
 import { loadTranslations } from '@/i18n';
 
@@ -100,6 +100,7 @@ if (links.length > 0) {
       {t('links.application.about')}
     </h2>
     <Accordions
+      name="links-application"
       accordions={[
         {
           title: t('links.application.why.title'),
@@ -118,24 +119,6 @@ if (links.length > 0) {
           content: t('links.application.update.content'),
         },
       ]}
-      client:load
     />
   </div>
 </Base>
-
-<script>
-  const animateObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('animated');
-        }
-      }
-    },
-    { threshold: 0.1, rootMargin: '0px 0px -50px 0px' },
-  );
-
-  document.querySelectorAll('[data-animate]').forEach((el) => {
-    animateObserver.observe(el);
-  });
-</script>

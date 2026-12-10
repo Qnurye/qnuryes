@@ -19,7 +19,7 @@ const { color, foregroundColor } = avatar ? await getImagePalette(avatar) : DEFA
     border-color: ${color};
   `}
 >
-  <img src={avatar} alt={name} class="min-w-64" />
+  <img src={avatar} alt={name} class="min-w-64" loading="lazy" decoding="async" />
   <div
     class={'flex flex-col justify-end p-2 absolute size-full top-0 left-0 z-10 overflow-hidden transition-all'
       + ' duration-500'

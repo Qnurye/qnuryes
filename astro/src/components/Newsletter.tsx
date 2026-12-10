@@ -1,5 +1,3 @@
-'use client';
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2Icon, MailboxIcon } from 'lucide-react';
 import type React from 'react';
@@ -39,10 +37,35 @@ import {
 } from '@/components/ui/form.tsx';
 import { Input } from '@/components/ui/input.tsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select.tsx';
-import { useTranslations } from '@/hooks/useTranslations.ts';
-import { locales } from '@/i18n';
+import { locales, type Messages } from '@/i18n';
 import { trackEvent } from '@/lib/analytics';
 import { cn } from '@/lib/utils.ts';
+
+export const NEWSLETTER_MESSAGE_KEYS = [
+  'footer.click_it',
+  'footer.subscribe_newsletter',
+  'newsletter.check_button',
+  'newsletter.check_inbox',
+  'newsletter.close_button',
+  'newsletter.consent_description',
+  'newsletter.consent_label',
+  'newsletter.description',
+  'newsletter.email_label',
+  'newsletter.email_placeholder',
+  'newsletter.error',
+  'newsletter.language_label',
+  'newsletter.language_placeholder',
+  'newsletter.name_label',
+  'newsletter.name_placeholder',
+  'newsletter.submit_button',
+  'newsletter.title',
+] as const;
+
+type NewsletterMessageKey = (typeof NEWSLETTER_MESSAGE_KEYS)[number];
+
+export type NewsletterMessages = Messages<NewsletterMessageKey>;
+
+type NewsletterTranslator = (key: NewsletterMessageKey) => string;
 
 const localeOptions = Object.keys(locales) as [keyof typeof locales, ...Array<keyof typeof locales>];
 
@@ -57,12 +80,12 @@ const newsletterSchema = z.object({
 
 const NewsletterForm: React.FC<{
   locale: keyof typeof locales;
+  t: NewsletterTranslator;
   onSubmit: (value: z.infer<typeof newsletterSchema>) => void;
   disabled?: boolean;
   loading?: boolean;
   error?: boolean;
-}> = ({ locale, onSubmit, disabled = false, loading = false, error = false }) => {
-  const { t } = useTranslations(locale);
+}> = ({ locale, t, onSubmit, disabled = false, loading = false, error = false }) => {
   const form = useForm<z.infer<typeof newsletterSchema>>({
     resolver: zodResolver(newsletterSchema),
     defaultValues: {
@@ -176,16 +199,18 @@ const mailWebLinks: Record<string, string> = {
   'mail.ru': 'https://mail.ru',
 };
 
-const Newsletter: React.FC<{ locale: string }> = ({ locale }) => {
-  const { t } = useTranslations(locale);
+const Newsletter: React.FC<{ locale: string; messages: NewsletterMessages }> = ({ locale, messages }) => {
+  const t: NewsletterTranslator = (key) => messages[key];
   const [open, setOpen] = useState(false);
   const [formState, setFormState] = useState<'loading' | 'successful' | 'input'>('input');
   const [mailTarget, setMailTarget] = useState<string | null>(null);
   const [isError, setIsError] = useState<boolean>(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     const mql = window.matchMedia('(min-width: 768px)');
+    setHydrated(true);
     setIsDesktop(mql.matches);
     const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
     mql.addEventListener('change', handler);
@@ -375,11 +400,12 @@ const Newsletter: React.FC<{ locale: string }> = ({ locale }) => {
     </div>
   );
 
-  const spotlight = <div ref={overlayRef} className="newsletter-spotlight" aria-hidden="true" />;
+  const spotlight = hydrated && <div ref={overlayRef} className="newsletter-spotlight" aria-hidden="true" />;
 
   const form = (
     <NewsletterForm
       locale={locale as keyof typeof locales}
+      t={t}
       onSubmit={onSubmit}
       disabled={formState !== 'input'}
       loading={formState === 'loading'}

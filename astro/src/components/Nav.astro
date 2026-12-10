@@ -2,13 +2,21 @@
 import { getRelativeLocaleUrl } from 'astro:i18n';
 import { MenuIcon, X } from 'lucide-react';
 import { loadTranslations } from '@/i18n';
-import { ColorModeToggle } from './ColorModeToggle';
-import LanguageSwitcher from './LanguageSwitcher.tsx';
+import ColorModeToggle from './ColorModeToggle.astro';
+import LanguageSwitcher from './LanguageSwitcher.astro';
 import Logo from './Logo.astro';
 import { Button } from './ui/button';
 
 const t = await loadTranslations(Astro.currentLocale);
 const locales = Astro.props.locales || ['en', 'zh-cn', 'zh-tw'];
+const appearance = {
+  label: t('nav.appearance.label'),
+  light: t('nav.appearance.light'),
+  dark: t('nav.appearance.dark'),
+  system: t('nav.appearance.system'),
+  toggle: t('nav.appearance.toggle'),
+};
+const languageLabel = t('nav.language.select');
 ---
 
 <div class="h-17"></div>
@@ -25,33 +33,23 @@ const locales = Astro.props.locales || ['en', 'zh-cn', 'zh-tw'];
       id="menu-toggle"
       className="lg:hidden p-2"
       aria-label="Toggle menu"
+      aria-controls="mobile-menu"
+      data-umami-event="nav_mobile_menu_toggle"
+      data-umami-event-action="open"
     >
       <MenuIcon />
     </Button>
 
     <nav class="lg:flex hidden flex-row gap-4 items-center">
-      <a href={`/${Astro.currentLocale}#about`}>{t('nav.about')}</a>
-      <a href={`/${Astro.currentLocale}#portfolio`}>{t('nav.portfolio')}
+      <a href={`/${Astro.currentLocale}/#about`}>{t('nav.about')}</a>
+      <a href={`/${Astro.currentLocale}/#portfolio`}>{t('nav.portfolio')}
       </a>
       <a href={getRelativeLocaleUrl(Astro.currentLocale || 'en', 'blog')}>{t('nav.blog')}
       </a>
       <a href="https://pad.qnury.es">{t('nav.notes')}</a>
       <a href={getRelativeLocaleUrl(Astro.currentLocale || 'en', 'guestbook')}>{t('nav.guestbook')}</a>
-      <ColorModeToggle
-        t={{
-          label: t('nav.appearance.label'),
-          light: t('nav.appearance.light'),
-          dark: t('nav.appearance.dark'),
-          system: t('nav.appearance.system'),
-          toggle: t('nav.appearance.toggle'),
-        }}
-        client:load
-      />
-      <LanguageSwitcher
-        locales={locales}
-        currentLocale={Astro.currentLocale || 'en'}
-        client:load
-      />
+      <ColorModeToggle id="desktop" t={appearance} />
+      <LanguageSwitcher id="desktop" label={languageLabel} locales={locales} />
     </nav>
   </div>
 
@@ -65,16 +63,19 @@ const locales = Astro.props.locales || ['en', 'zh-cn', 'zh-tw'];
       id="menu-close"
       className="absolute top-4 right-4 p-2"
       aria-label="Close menu"
+      aria-controls="mobile-menu"
+      data-umami-event="nav_mobile_menu_toggle"
+      data-umami-event-action="close"
     >
       <X />
     </Button>
     <a
-      href={`/${Astro.currentLocale}#about`}
+      href={`/${Astro.currentLocale}/#about`}
       class="text-xl"
     >{t('nav.about')}
     </a>
     <a
-      href={`/${Astro.currentLocale}#portfolio`}
+      href={`/${Astro.currentLocale}/#portfolio`}
       class="text-xl"
     >{t('nav.portfolio')}
     </a>
@@ -89,44 +90,22 @@ const locales = Astro.props.locales || ['en', 'zh-cn', 'zh-tw'];
       class="text-xl"
     >{t('nav.guestbook')}
     </a>
-    <ColorModeToggle
-      t={{
-        label: t('nav.appearance.label'),
-        light: t('nav.appearance.light'),
-        dark: t('nav.appearance.dark'),
-        system: t('nav.appearance.system'),
-        toggle: t('nav.appearance.toggle'),
-      }}
-      client:load
-    />
-    <LanguageSwitcher
-      locales={locales}
-      currentLocale={Astro.currentLocale || 'en'}
-      client:load
-    />
+    <ColorModeToggle id="mobile" t={appearance} />
+    <LanguageSwitcher id="mobile" label={languageLabel} locales={locales} />
   </div>
 </header>
 
 <script>
-    document.getElementById('menu-toggle')?.addEventListener('click', () => {
-      window.umami?.track('nav_mobile_menu_toggle', { action: 'open' });
-      document
-        .getElementById('mobile-menu')
-        ?.classList.toggle('translate-x-full');
-    });
-
-    document.getElementById('menu-close')?.addEventListener('click', () => {
-      window.umami?.track('nav_mobile_menu_toggle', { action: 'close' });
-      document
-        .getElementById('mobile-menu')
-        ?.classList.toggle('translate-x-full');
-    });
-
-    document.querySelectorAll('#mobile-menu>a').forEach((anchor) => {
-      anchor.addEventListener('click', function () {
-        document
-          .getElementById('mobile-menu')
-          ?.classList.toggle('translate-x-full');
-      });
-    });
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const menu = document.getElementById('mobile-menu');
+    if (!target || !menu) {
+      return;
+    }
+    if (target.closest('#menu-toggle, #menu-close')) {
+      menu.classList.toggle('translate-x-full');
+    } else if (target.closest('#mobile-menu > a')) {
+      menu.classList.add('translate-x-full');
+    }
+  });
 </script>

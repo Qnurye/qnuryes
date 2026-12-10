@@ -3,16 +3,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@font-face {
-  font-family: "Maple Mono";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src:
-    url(https://cdn.jsdelivr.net/fontsource/fonts/maple-mono@latest/latin-400-normal.woff2) format("woff2"),
-    url(https://cdn.jsdelivr.net/fontsource/fonts/maple-mono@latest/latin-400-normal.woff) format("woff");
-}
-
 :root {
   --contrast-color: oklch(0.145 0 0);
   --contrast-color-foreground: oklch(1 0 0);
@@ -87,10 +77,10 @@
 }
 
 @theme inline {
-  --font-logo: "Arvo", serif;
-  --font-sans: "IBM Plex Sans", "LXGW Neo XiHei", sans-serif;
-  --font-serif: "Baskervville", "GenRyuMin2 TC", "Songti SC", serif;
-  --font-mono: "Maple Mono CN", "Maple Mono", monospace;
+  --font-logo: var(--font-arvo);
+  --font-sans: var(--font-ibm-plex-sans);
+  --font-serif: var(--font-baskervville);
+  --font-mono: var(--font-maple-mono);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -218,6 +208,70 @@ code {
 
 .prose ol {
   @apply list-decimal pl-5 space-y-1;
+}
+
+@layer components {
+  .anchored-popover {
+    inset: auto;
+    margin: 0.25rem 0 0;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-inline, flip-block;
+    transform-origin: top right;
+    opacity: 1;
+    scale: 1;
+    transition:
+      opacity 150ms ease-out,
+      scale 150ms ease-out,
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+  }
+
+  .anchored-popover:not(:popover-open) {
+    opacity: 0;
+    scale: 0.95;
+  }
+
+  @starting-style {
+    .anchored-popover:popover-open {
+      opacity: 0;
+      scale: 0.95;
+    }
+  }
+
+  @supports not (position-area: bottom) {
+    .anchored-popover {
+      position: fixed;
+      inset: 4.5rem 1rem auto auto;
+    }
+  }
+
+  [data-animate]:has(.tech-stack:hover, .tech-stack:focus-within) {
+    position: relative;
+    z-index: 10;
+  }
+
+  details.accordion {
+    interpolate-size: allow-keywords;
+  }
+
+  details.accordion::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition:
+      block-size 200ms ease-out,
+      content-visibility 200ms allow-discrete;
+  }
+
+  details.accordion[open]::details-content {
+    block-size: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .anchored-popover,
+    details.accordion::details-content {
+      transition: none;
+    }
+  }
 }
 
 /* Avoid body padding been messed up by `modal` */

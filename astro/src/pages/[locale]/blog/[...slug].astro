@@ -4,12 +4,14 @@ import type { CollectionEntry } from 'astro:content';
 import { getCollection, render } from 'astro:content';
 import type { GetStaticPathsResult } from 'astro';
 import { AtSignIcon, CopyrightIcon, LanguagesIcon } from 'lucide-react';
-import ReactionBar from '@/components/Reaction/ReactionBar';
+import ReactionBar, { REACTION_MESSAGE_KEYS } from '@/components/Reaction/ReactionBar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { loadTranslations } from '@/i18n';
+import { Toaster } from '@/components/ui/sonner';
+import { loadTranslations, pickMessages } from '@/i18n';
 import Base from '@/layouts/Base.astro';
 import { generateArticleJsonLd, generateBreadcrumbJsonLd } from '@/lib/jsonld';
 import { renderMarkdown } from '@/lib/markdown';
+import { getImagePalette } from '@/lib/palette';
 import { stripMarkdown } from '@/lib/seo';
 import { formatDate, getReadingTime } from '@/lib/utils';
 
@@ -28,6 +30,8 @@ const { page } = Astro.props as { page: CollectionEntry<'blog'> };
 const formattedDate = formatDate(page.data.created_at.toLocaleString(), locale);
 const { Content } = await render(page);
 const siteUrl = Astro.site?.origin || 'https://qnury.es';
+const palette = page.data.cover ? await getImagePalette(page.data.cover) : undefined;
+const reactionMessages = pickMessages(t, REACTION_MESSAGE_KEYS);
 ---
 
 <Base
@@ -69,6 +73,8 @@ const siteUrl = Astro.site?.origin || 'https://qnury.es';
           width={1920}
           class="h-screen w-screen -z-10 object-cover"
           loading="eager"
+          decoding="async"
+          fetchpriority="high"
         />
       )
     }
@@ -93,6 +99,8 @@ const siteUrl = Astro.site?.origin || 'https://qnury.es';
   <article class="max-w-3xl mx-auto px-4 py-8">
     <header
       id="header"
+      data-vibrant-color={palette?.color}
+      data-vibrant-foreground={palette?.foregroundColor}
       class={'mb-8 transition-all transform duration-1000 ease-in'
         + '*:transition-all *:transform *:duration-400 *:ease-in'
         + '-translate-y-[calc(100%+124px)] md:-translate-x-[calc(50vw-24rem)] w-[calc(100vw-4rem)] text-contrast'}
@@ -151,136 +159,119 @@ const siteUrl = Astro.site?.origin || 'https://qnury.es';
     </footer>
 
     <div class="my-12">
-      <ReactionBar client:load postSlug={page.data.translation_id || page.id} locale={locale} />
+      <ReactionBar client:visible postSlug={page.data.translation_id || page.id} messages={reactionMessages} />
     </div>
   </article>
-</Base>
+  <Toaster client:idle />
+  <script>
+    import { onPageReady } from '@/lib/lifecycle';
 
-<script>
-  import { Vibrant } from 'node-vibrant/browser';
-  // import { getContrastColor } from '@/lib/color';
+    const IMAGE_STRIP_CLASSES = [
+      'absolute -left-[calc(50vw-24rem)] translate-x-[5vw]',
+      'flex flex-row gap-2 overflow-x-auto',
+      '*:h-84 my-4 w-[90vw] *:mx-auto *:rounded',
+      'snap-x snap-mandatory *:snap-center scroll-smooth relative',
+    ].join(' ');
 
-  const handleScroll = (): undefined => {
-    if (window.scrollY > (window.innerHeight - 256)) {
-      document.querySelector('#header')?.classList.remove(
-        '-translate-y-[calc(100%+124px)]',
-        'md:-translate-x-[calc(50vw-24rem)]',
+    const isImageBlock = (element: Element | null | undefined): boolean =>
+      Boolean(
+        element
+          && (element.tagName === 'IMG'
+            || (element.tagName === 'FIGURE' && element.querySelector('img'))
+            || (element.tagName === 'P' && element.querySelector('img') && element.children.length === 1)),
       );
-      document.querySelector('#header')?.classList.replace(
-        'w-[calc(100vw-4rem)]',
-        'w-full',
-      );
-      document.querySelector('#title')?.classList.replace(
-        'text-5xl', 'text-4xl',
-      );
-      document.querySelector('#title')?.classList.replace(
-        'md:text-6xl', 'md:text-5xl',
-      );
-      document.querySelector('#description')?.classList.replace(
-        'md:text-lg', 'md:text-2xl',
-      );
-      document.querySelector('#description')?.classList.replace(
-        'text-md', 'text-xl',
-      );
-      document.documentElement.style.setProperty('--contrast-color', 'var(--foreground)');
-      document.documentElement.style.setProperty('--contrast-color-foreground', 'var(--background)');
-    } else {
-      document.querySelector('#header')?.classList.add(
-        '-translate-y-[calc(100%+124px)]',
-        'md:-translate-x-[calc(50vw-24rem)]',
-      );
-      document.querySelector('#header')?.classList.replace(
-        'w-full',
-        'w-[calc(100vw-4rem)]',
-      );
-      document.querySelector('#title')?.classList.replace(
-        'text-4xl', 'text-5xl',
-      );
-      document.querySelector('#title')?.classList.replace(
-        'md:text-5xl', 'md:text-6xl',
-      );
-      document.querySelector('#description')?.classList.replace(
-        'md:text-2xl', 'md:text-lg',
-      );
-      document.querySelector('#description')?.classList.replace(
-        'text-xl', 'text-md',
-      );
-      loadContrastColor();
-    }
-  };
 
-  handleScroll();
-  window.addEventListener('scroll', handleScroll);
+    const setupImageScrollContainers = (content: Element): void => {
+      let consecutiveImages: Element[] = [];
+      const elements = Array.from(content.children);
 
-  function loadContrastColor(): void {
-    const cover = document.querySelector('#cover') as HTMLImageElement;
-    if (!cover) { return; }
+      elements.forEach((element, index) => {
+        const child = element.firstElementChild;
+        if (!child) {
+          return;
+        }
 
-    Vibrant.from(cover.src).getPalette().then((plate) => {
-      // const contrastColor = getContrastColor(plate.Vibrant?.rgb || [0, 0, 0]);
-      document.documentElement.style.setProperty('--contrast-color', plate.Vibrant?.hex || 'var(--background)');
-      document.documentElement.style.setProperty(
-        '--contrast-color-foreground', plate.Vibrant?.bodyTextColor || 'var(--foreground)',
-      );
-    });
-  }
+        if (!isImageBlock(child)) {
+          consecutiveImages = [];
+          return;
+        }
 
-  function setupImageScrollContainers(): undefined {
-    const contentDiv = document.querySelector('.prose');
-    if (!contentDiv) {
-      return;
-    }
+        consecutiveImages.push(child);
 
-    let consecutiveImages: Element[] = [];
-    const elements = Array.from(contentDiv.children);
+        if (index !== elements.length - 1 && isImageBlock(elements[index + 1])) {
+          return;
+        }
 
-    elements.forEach((element, index) => {
-      const el = element.firstElementChild;
-      if (!el) {
-        return;
-      }
-      const isImageElement = el.tagName === 'IMG'
-        || (el.tagName === 'FIGURE' && el.querySelector('img'))
-        || (el.tagName === 'P' && el.querySelector('img') && el.children.length === 1);
+        if (consecutiveImages.length > 1) {
+          const strip = document.createElement('div');
+          strip.className = IMAGE_STRIP_CLASSES;
 
-      if (isImageElement) {
-        consecutiveImages.push(el);
-
-        if (index === elements.length - 1
-          || !(elements[index + 1].tagName === 'IMG'
-            || (elements[index + 1].tagName === 'FIGURE'
-              && elements[index + 1].querySelector('img'))
-            || (elements[index + 1].tagName === 'P'
-              && elements[index + 1].querySelector('img')
-              && elements[index + 1].children.length === 1))) {
-          if (consecutiveImages.length > 1) {
-            const innerContainer = document.createElement('div');
-            innerContainer.className = `absolute -left-[calc(50vw-24rem)] translate-x-[5vw]
-           flex flex-row gap-2 overflow-x-auto
-           *:h-84 my-4 w-[90vw] *:mx-auto *:rounded
-           snap-x snap-mandatory *:snap-center scroll-smooth relative`
-
-            consecutiveImages.forEach((img) => {
-              const imgClone = img.cloneNode(true);
-              innerContainer.appendChild(imgClone);
-              img.parentElement?.remove();
-            });
-
-            const container = document.createElement('div');
-            container.className = `relative overflow-visible`
-
-            container.appendChild(innerContainer);
-
-            contentDiv.insertBefore(container, elements[index + 1] || null);
+          for (const image of consecutiveImages) {
+            strip.appendChild(image.cloneNode(true));
+            image.parentElement?.remove();
           }
 
-          consecutiveImages = [];
-        }
-      } else {
-        consecutiveImages = [];
-      }
-    });
-  }
+          const container = document.createElement('div');
+          container.className = 'relative overflow-visible';
+          container.appendChild(strip);
 
-  document.addEventListener('DOMContentLoaded', setupImageScrollContainers);
-</script>
+          content.insertBefore(container, elements[index + 1] || null);
+        }
+
+        consecutiveImages = [];
+      });
+    };
+
+    onPageReady((signal) => {
+      const header = document.querySelector<HTMLElement>('article > header#header');
+      const title = document.querySelector('#title');
+      const description = document.querySelector('#description');
+      const root = document.documentElement;
+      const content = document.querySelector('article .prose');
+
+      if (content) {
+        setupImageScrollContainers(content);
+      }
+
+      if (!header) {
+        return;
+      }
+
+      const { vibrantColor, vibrantForeground } = header.dataset;
+
+      const applyCoverContrast = (): void => {
+        if (vibrantColor && vibrantForeground) {
+          root.style.setProperty('--contrast-color', vibrantColor);
+          root.style.setProperty('--contrast-color-foreground', vibrantForeground);
+        } else {
+          root.style.removeProperty('--contrast-color');
+          root.style.removeProperty('--contrast-color-foreground');
+        }
+      };
+
+      const handleScroll = (): void => {
+        if (window.scrollY > window.innerHeight - 256) {
+          header.classList.remove('-translate-y-[calc(100%+124px)]', 'md:-translate-x-[calc(50vw-24rem)]');
+          header.classList.replace('w-[calc(100vw-4rem)]', 'w-full');
+          title?.classList.replace('text-5xl', 'text-4xl');
+          title?.classList.replace('md:text-6xl', 'md:text-5xl');
+          description?.classList.replace('md:text-lg', 'md:text-2xl');
+          description?.classList.replace('text-md', 'text-xl');
+          root.style.setProperty('--contrast-color', 'var(--foreground)');
+          root.style.setProperty('--contrast-color-foreground', 'var(--background)');
+        } else {
+          header.classList.add('-translate-y-[calc(100%+124px)]', 'md:-translate-x-[calc(50vw-24rem)]');
+          header.classList.replace('w-full', 'w-[calc(100vw-4rem)]');
+          title?.classList.replace('text-4xl', 'text-5xl');
+          title?.classList.replace('md:text-5xl', 'md:text-6xl');
+          description?.classList.replace('md:text-2xl', 'md:text-lg');
+          description?.classList.replace('text-xl', 'text-md');
+          applyCoverContrast();
+        }
+      };
+
+      handleScroll();
+      window.addEventListener('scroll', handleScroll, { passive: true, signal });
+    });
+  </script>
+</Base>

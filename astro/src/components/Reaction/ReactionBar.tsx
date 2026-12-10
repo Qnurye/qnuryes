@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Toaster } from '@/components/ui/sonner';
-import { useTranslations } from '@/hooks/useTranslations';
+import type { Messages } from '@/i18n';
 import { trackEvent } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import type { ReactionEmoji } from './reactions';
@@ -29,6 +28,12 @@ function formatCount(n: number): string {
 
 const MAX_PARTICLES = 30;
 
+export const REACTION_MESSAGE_KEYS = ['reaction.error', 'reaction.rate_limited'] as const;
+
+export type ReactionMessageKey = (typeof REACTION_MESSAGE_KEYS)[number];
+
+export type ReactionMessages = Messages<ReactionMessageKey>;
+
 interface BurstParticle {
   id: number;
   emoji: string;
@@ -42,11 +47,11 @@ interface BurstParticle {
 
 interface ReactionBarProps {
   postSlug: string;
-  locale: string;
+  messages: ReactionMessages;
 }
 
-function ReactionBar({ postSlug, locale }: ReactionBarProps): React.ReactElement {
-  const { t } = useTranslations(locale);
+function ReactionBar({ postSlug, messages }: ReactionBarProps): React.ReactElement {
+  const t = (key: ReactionMessageKey): string => messages[key];
   const { counts, loading, rateLimited, rateLimitedEmoji, react } = useReactions(postSlug, t);
   const [clickedLabel, setClickedLabel] = useState<string | null>(null);
   const [pressedLabel, setPressedLabel] = useState<string | null>(null);
@@ -208,8 +213,6 @@ function ReactionBar({ postSlug, locale }: ReactionBarProps): React.ReactElement
           </span>
         );
       })}
-
-      <Toaster />
     </div>
   );
 }
