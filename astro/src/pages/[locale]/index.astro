@@ -89,14 +89,21 @@ if (projectsPage.length > 0) {
     </div>
 
     <!-- Read More Button -->
+    <div id="top-sentinel" aria-hidden="true" class="pointer-events-none absolute top-0 left-0 size-px"></div>
     <button
       id="more"
-      class={'transition-opacity duration-500 absolute left-1/2 -translate-x-1/2 bottom-2 flex flex-col gap-0.5'
-        + ' items-center opacity-70 animate-bounce hover:cursor-pointer'}
+      class={'group absolute left-1/2 bottom-2 -translate-x-1/2 opacity-70 hover:cursor-pointer'
+        + ' transition-[opacity,translate] duration-500 ease-spring motion-reduce:transition-none'
+        + ' data-hidden:pointer-events-none data-hidden:translate-y-2 data-hidden:opacity-0'}
       data-umami-event="landing_scroll_click"
     >
-      <span class="font-serif">SCROLL</span>
-      <ChevronDownIcon size={16} />
+      <span
+        class={'flex flex-col items-center gap-0.5 animate-scroll-cue-float motion-reduce:animate-none'
+          + ' group-data-hidden:[animation-play-state:paused]'}
+      >
+        <span class="font-serif">SCROLL</span>
+        <ChevronDownIcon size={16} />
+      </span>
     </button>
 
     <!-- About -->
@@ -362,23 +369,19 @@ if (projectsPage.length > 0) {
 
     onPageReady((signal) => {
       const moreButton = document.getElementById('more');
-      if (!moreButton) {
+      const topSentinel = document.getElementById('top-sentinel');
+      if (!moreButton || !topSentinel) {
         return;
       }
 
-      moreButton.addEventListener(
-        'click',
-        () => window.scrollTo({ top: window.innerHeight, behavior: 'smooth' }),
-        { signal },
-      );
+      moreButton.addEventListener('click', () => window.scrollTo({ top: window.innerHeight }), { signal });
 
-      const syncMoreButton = (): void => {
-        const atTop = window.scrollY <= 0;
-        moreButton.style.opacity = atTop ? '0.7' : '0';
-        moreButton.style.pointerEvents = atTop ? 'auto' : 'none';
-      };
+      const topObserver = new IntersectionObserver(([entry]) => {
+        moreButton.toggleAttribute('data-hidden', !entry.isIntersecting);
+      });
 
-      window.addEventListener('scroll', syncMoreButton, { passive: true, signal });
+      observeUntilAborted(topObserver, signal);
+      topObserver.observe(topSentinel);
     });
 
     onPageReady((signal) => {

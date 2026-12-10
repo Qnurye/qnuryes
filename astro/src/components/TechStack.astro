@@ -20,9 +20,11 @@ const { title, description, url } = Astro.props;
     <slot />
   </div>
   <div
-    class={'invisible absolute top-full right-0 z-50 pt-1 font-sans opacity-0 transition-[opacity,visibility]'
-      + ' duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible'
-      + ' group-focus-within:opacity-100 lg:right-auto lg:left-0'}
+    class={'invisible absolute top-full right-0 z-50 pt-1 font-sans opacity-0 translate-y-1 scale-[0.98]'
+      + ' origin-top-right lg:origin-top-left transition-[opacity,translate,scale,visibility] duration-200'
+      + ' ease-spring motion-reduce:transition-none group-hover:visible group-hover:opacity-100'
+      + ' group-hover:translate-y-0 group-hover:scale-100 group-focus-within:visible group-focus-within:opacity-100'
+      + ' group-focus-within:translate-y-0 group-focus-within:scale-100 lg:right-auto lg:left-0'}
   >
     <div class="w-80 max-w-[calc(100vw-2.5rem)] rounded-md border bg-popover p-4 text-popover-foreground shadow-md">
       <div class="space-y-1">

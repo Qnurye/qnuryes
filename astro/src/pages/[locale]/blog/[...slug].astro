@@ -96,14 +96,14 @@ const reactionMessages = pickMessages(t, REACTION_MESSAGE_KEYS);
         </p>
       )}
   </div>
+  <div id="header-sentinel" aria-hidden="true" class="pointer-events-none absolute top-[calc(100vh-256px)] left-0 size-px"></div>
   <article class="max-w-3xl mx-auto px-4 py-8">
     <header
       id="header"
+      data-docked="false"
       data-vibrant-color={palette?.color}
       data-vibrant-foreground={palette?.foregroundColor}
-      class={'mb-8 transition-all transform duration-1000 ease-in'
-        + '*:transition-all *:transform *:duration-400 *:ease-in'
-        + '-translate-y-[calc(100%+124px)] md:-translate-x-[calc(50vw-24rem)] w-[calc(100vw-4rem)] text-contrast'}
+      class="post-header mb-8 text-contrast"
     >
       <div class="flex flex-row gap-8 text-xs md:gap-16 md:text-sm font-mono">
         <time datetime={page.data.created_at.toISOString()} class="inline-block">
@@ -123,8 +123,10 @@ const reactionMessages = pickMessages(t, REACTION_MESSAGE_KEYS);
         )}
       </div>
 
-      <h1 class="text-4xl md:text-6xl font-serif font-black leading-tight my-6" id="title">{page.data.title}</h1>
-      <div class="font-serif text-xl md:text-2xl leading-relaxed mb-8" id="description">
+      <h1 class="post-header-title text-4xl md:text-5xl font-serif font-black leading-tight my-6" id="title">
+        {page.data.title}
+      </h1>
+      <div class="post-header-description font-serif text-xl md:text-2xl leading-relaxed mb-8" id="description">
         <Fragment set:html={renderMarkdown(page.data.description)} />
       </div>
     </header>
@@ -164,13 +166,13 @@ const reactionMessages = pickMessages(t, REACTION_MESSAGE_KEYS);
   </article>
   <Toaster client:idle />
   <script>
-    import { onPageReady } from '@/lib/lifecycle';
+    import { observeUntilAborted, onPageReady } from '@/lib/lifecycle';
 
     const IMAGE_STRIP_CLASSES = [
       'absolute -left-[calc(50vw-24rem)] translate-x-[5vw]',
       'flex flex-row gap-2 overflow-x-auto',
       '*:h-84 my-4 w-[90vw] *:mx-auto *:rounded',
-      'snap-x snap-mandatory *:snap-center scroll-smooth relative',
+      'snap-x snap-mandatory *:snap-center motion-safe:scroll-smooth relative',
     ].join(' ');
 
     const isImageBlock = (element: Element | null | undefined): boolean =>
@@ -222,56 +224,110 @@ const reactionMessages = pickMessages(t, REACTION_MESSAGE_KEYS);
       });
     };
 
+    const setCoverContrast = (color?: string, foreground?: string): void => {
+      const root = document.documentElement;
+      if (color && foreground) {
+        root.style.setProperty('--contrast-color', color);
+        root.style.setProperty('--contrast-color-foreground', foreground);
+      } else {
+        root.style.removeProperty('--contrast-color');
+        root.style.removeProperty('--contrast-color-foreground');
+      }
+    };
+
     onPageReady((signal) => {
       const header = document.querySelector<HTMLElement>('article > header#header');
-      const title = document.querySelector('#title');
-      const description = document.querySelector('#description');
-      const root = document.documentElement;
+      const sentinel = document.getElementById('header-sentinel');
       const content = document.querySelector('article .prose');
 
       if (content) {
         setupImageScrollContainers(content);
       }
 
-      if (!header) {
+      if (!header || !sentinel) {
         return;
       }
 
       const { vibrantColor, vibrantForeground } = header.dataset;
+      let docked: boolean | undefined;
 
-      const applyCoverContrast = (): void => {
-        if (vibrantColor && vibrantForeground) {
-          root.style.setProperty('--contrast-color', vibrantColor);
-          root.style.setProperty('--contrast-color-foreground', vibrantForeground);
+      const applyDocked = (next: boolean): void => {
+        if (next === docked) {
+          return;
+        }
+        docked = next;
+        header.dataset.docked = String(next);
+        if (next) {
+          setCoverContrast();
         } else {
-          root.style.removeProperty('--contrast-color');
-          root.style.removeProperty('--contrast-color-foreground');
+          setCoverContrast(vibrantColor, vibrantForeground);
         }
       };
 
-      const handleScroll = (): void => {
-        if (window.scrollY > window.innerHeight - 256) {
-          header.classList.remove('-translate-y-[calc(100%+124px)]', 'md:-translate-x-[calc(50vw-24rem)]');
-          header.classList.replace('w-[calc(100vw-4rem)]', 'w-full');
-          title?.classList.replace('text-5xl', 'text-4xl');
-          title?.classList.replace('md:text-6xl', 'md:text-5xl');
-          description?.classList.replace('md:text-lg', 'md:text-2xl');
-          description?.classList.replace('text-md', 'text-xl');
-          root.style.setProperty('--contrast-color', 'var(--foreground)');
-          root.style.setProperty('--contrast-color-foreground', 'var(--background)');
-        } else {
-          header.classList.add('-translate-y-[calc(100%+124px)]', 'md:-translate-x-[calc(50vw-24rem)]');
-          header.classList.replace('w-full', 'w-[calc(100vw-4rem)]');
-          title?.classList.replace('text-4xl', 'text-5xl');
-          title?.classList.replace('md:text-5xl', 'md:text-6xl');
-          description?.classList.replace('md:text-2xl', 'md:text-lg');
-          description?.classList.replace('text-xl', 'text-md');
-          applyCoverContrast();
-        }
-      };
+      const dockObserver = new IntersectionObserver(([entry]) => {
+        applyDocked(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      });
 
-      handleScroll();
-      window.addEventListener('scroll', handleScroll, { passive: true, signal });
+      observeUntilAborted(dockObserver, signal);
+      signal.addEventListener('abort', () => setCoverContrast(), { once: true });
+      dockObserver.observe(sentinel);
     });
   </script>
 </Base>
+
+<style>
+  .post-header {
+    transform: translate(0, 0);
+    transition:
+      transform 650ms var(--ease-spring),
+      color 650ms var(--ease-spring);
+  }
+
+  .post-header-title,
+  .post-header-description {
+    transform: scale(1);
+    transition: transform 650ms var(--ease-spring);
+  }
+
+  .post-header-title {
+    transform-origin: left center;
+  }
+
+  .post-header-description {
+    transform-origin: left top;
+  }
+
+  .post-header[data-docked='false'] {
+    transform: translate3d(0, calc(-100% - 124px), 0);
+  }
+
+  .post-header[data-docked='false'] .post-header-title {
+    transform: scale(1.3333);
+  }
+
+  .post-header[data-docked='false'] .post-header-description {
+    transform: scale(0.8);
+  }
+
+  @media (width >= 48rem) {
+    .post-header[data-docked='false'] {
+      transform: translate3d(calc(24rem - 50vw), calc(-100% - 124px), 0);
+    }
+
+    .post-header[data-docked='false'] .post-header-title {
+      transform: scale(1.25);
+    }
+
+    .post-header[data-docked='false'] .post-header-description {
+      transform: scale(0.75);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .post-header,
+    .post-header-title,
+    .post-header-description {
+      transition: none;
+    }
+  }
+</style>

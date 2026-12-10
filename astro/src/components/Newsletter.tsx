@@ -199,6 +199,60 @@ const mailWebLinks: Record<string, string> = {
   'mail.ru': 'https://mail.ru',
 };
 
+type SpotlightPhase = 'idle' | 'converging' | 'settled';
+
+interface SpotlightPoint {
+  x: number;
+  y: number;
+}
+
+interface SpotlightFrame {
+  width: number;
+  height: number;
+  radius: number;
+  centers: SpotlightPoint[];
+}
+
+const SPOTLIGHT_DURATION_MS = 1200;
+const SPOTLIGHT_SOFT_EDGE = 50;
+const SPOTLIGHT_MAX_DPR = 1;
+const SPOTLIGHT_VEIL = 'rgba(0, 0, 0, 0.85)';
+
+const easeOutExpo = (t: number): number => (t === 1 ? 1 : 1 - 2 ** (-10 * t));
+
+const lerp = (start: number, end: number, t: number): number => start + (end - start) * t;
+
+const drawSpotlight = (ctx: CanvasRenderingContext2D, { width, height, radius, centers }: SpotlightFrame): void => {
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = SPOTLIGHT_VEIL;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'destination-out';
+  const outerRadius = radius + SPOTLIGHT_SOFT_EDGE;
+  for (const { x, y } of centers) {
+    const cutout = ctx.createRadialGradient(x, y, radius, x, y, outerRadius);
+    cutout.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    cutout.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = cutout;
+    ctx.beginPath();
+    ctx.arc(x, y, outerRadius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+};
+
+const prepareSpotlightCanvas = (canvas: HTMLCanvasElement): CanvasRenderingContext2D | null => {
+  const scale = Math.min(window.devicePixelRatio || 1, SPOTLIGHT_MAX_DPR);
+  const width = Math.round(window.innerWidth * scale);
+  const height = Math.round(window.innerHeight * scale);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx?.setTransform(scale, 0, 0, scale, 0, 0);
+  return ctx;
+};
+
 const Newsletter: React.FC<{ locale: string; messages: NewsletterMessages }> = ({ locale, messages }) => {
   const t: NewsletterTranslator = (key) => messages[key];
   const [open, setOpen] = useState(false);
@@ -217,7 +271,6 @@ const Newsletter: React.FC<{ locale: string; messages: NewsletterMessages }> = (
     return () => mql.removeEventListener('change', handler);
   }, []);
 
-  // Reset state when the modal closes so it opens fresh next time
   useEffect(() => {
     if (!open) {
       setFormState('input');
@@ -254,153 +307,136 @@ const Newsletter: React.FC<{ locale: string; messages: NewsletterMessages }> = (
     }
   };
 
+  const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
-  const animFrameRef = useRef<number>(0);
-  const startTimeRef = useRef<number>(0);
-  const animPhaseRef = useRef<'idle' | 'converging' | 'settled'>('idle');
-  const [animPhase, setAnimPhase] = useState<'idle' | 'converging' | 'settled'>('idle');
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameRef = useRef(0);
+  const phaseRef = useRef<SpotlightPhase>('idle');
 
-  const setPhase = useCallback((phase: 'idle' | 'converging' | 'settled') => {
-    animPhaseRef.current = phase;
-    setAnimPhase(phase);
-  }, []);
-
-  const cancelAnimation = useCallback(() => {
-    if (animFrameRef.current) {
-      cancelAnimationFrame(animFrameRef.current);
-      animFrameRef.current = 0;
+  const setPhase = useCallback((phase: SpotlightPhase) => {
+    phaseRef.current = phase;
+    const wrap = wrapRef.current;
+    if (wrap) {
+      wrap.dataset.phase = phase;
+      wrap.toggleAttribute('data-glow', phase !== 'idle');
     }
   }, []);
+
+  const stopSpotlight = useCallback(() => {
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
+    canvasRef.current?.removeAttribute('data-active');
+    setPhase('idle');
+  }, [setPhase]);
 
   const handleMouseEnter = useCallback(() => {
-    if (open || animPhaseRef.current !== 'idle') {
+    if (open || phaseRef.current !== 'idle') {
       return;
     }
-    if (!window.matchMedia('(hover: hover)').matches) {
+    if (!window.matchMedia('(hover: hover)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
-    const el = triggerRef.current;
-    const overlay = overlayRef.current;
-    if (!el || !overlay) {
-      return;
-    }
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const trigger = triggerRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas && prepareSpotlightCanvas(canvas);
+    if (!trigger || !canvas || !ctx) {
       return;
     }
 
-    overlay.style.willChange = 'mask-image, opacity';
-
-    const rect = el.getBoundingClientRect();
-    const targetX = rect.left + rect.width / 2;
-    const targetY = rect.top + rect.height / 2;
-    const corners = [
+    const rect = trigger.getBoundingClientRect();
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const target = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    const corners: SpotlightPoint[] = [
       { x: 0, y: 0 },
-      { x: window.innerWidth, y: 0 },
-      { x: 0, y: window.innerHeight },
-      { x: window.innerWidth, y: window.innerHeight },
+      { x: width, y: 0 },
+      { x: 0, y: height },
+      { x: width, y: height },
     ];
-    const startRadius = Math.max(window.innerWidth, window.innerHeight);
+    const startRadius = Math.max(width, height);
     const endRadius = Math.max(rect.width, rect.height) / 2 + 12;
 
-    setPhase('converging');
-    startTimeRef.current = 0;
-
-    const easeOutExpo = (t: number): number => (t === 1 ? 1 : 1 - 2 ** (-10 * t));
-    const lerp = (start: number, end: number, t: number): number => start + (end - start) * t;
-
-    const animate = (timestamp: number) => {
-      if (!startTimeRef.current) {
-        startTimeRef.current = timestamp;
-      }
-      const elapsed = timestamp - startTimeRef.current;
-      const progress = Math.min(elapsed / 1200, 1);
+    const frameAt = (progress: number): SpotlightFrame => {
       const eased = easeOutExpo(progress);
+      return {
+        width,
+        height,
+        radius: lerp(startRadius, endRadius, eased),
+        centers: corners.map((corner) => ({ x: lerp(corner.x, target.x, eased), y: lerp(corner.y, target.y, eased) })),
+      };
+    };
 
-      overlay.style.setProperty('--s1x', `${lerp(corners[0].x, targetX, eased)}px`);
-      overlay.style.setProperty('--s1y', `${lerp(corners[0].y, targetY, eased)}px`);
-      overlay.style.setProperty('--s2x', `${lerp(corners[1].x, targetX, eased)}px`);
-      overlay.style.setProperty('--s2y', `${lerp(corners[1].y, targetY, eased)}px`);
-      overlay.style.setProperty('--s3x', `${lerp(corners[2].x, targetX, eased)}px`);
-      overlay.style.setProperty('--s3y', `${lerp(corners[2].y, targetY, eased)}px`);
-      overlay.style.setProperty('--s4x', `${lerp(corners[3].x, targetX, eased)}px`);
-      overlay.style.setProperty('--s4y', `${lerp(corners[3].y, targetY, eased)}px`);
-      overlay.style.setProperty('--sr', `${lerp(startRadius, endRadius, eased)}px`);
-      overlay.style.opacity = `${Math.min(elapsed / 400, 1)}`;
-
+    let startTime = 0;
+    const render = (timestamp: number): void => {
+      startTime ||= timestamp;
+      const progress = Math.min((timestamp - startTime) / SPOTLIGHT_DURATION_MS, 1);
+      drawSpotlight(ctx, frameAt(progress));
       if (progress < 1) {
-        animFrameRef.current = requestAnimationFrame(animate);
+        frameRef.current = requestAnimationFrame(render);
       } else {
-        animFrameRef.current = 0;
+        frameRef.current = 0;
         setPhase('settled');
       }
     };
 
-    animFrameRef.current = requestAnimationFrame(animate);
+    drawSpotlight(ctx, frameAt(0));
+    canvas.toggleAttribute('data-active', true);
+    setPhase('converging');
+    frameRef.current = requestAnimationFrame(render);
   }, [open, setPhase]);
 
-  const handleMouseLeave = useCallback(() => {
-    cancelAnimation();
-    const overlay = overlayRef.current;
-    if (overlay) {
-      overlay.style.opacity = '0';
-      overlay.style.willChange = 'auto';
+  const attachCanvas = useCallback((canvas: HTMLCanvasElement | null) => {
+    canvasRef.current = canvas;
+    if (canvas) {
+      prepareSpotlightCanvas(canvas);
     }
-    setPhase('idle');
-  }, [cancelAnimation, setPhase]);
+  }, []);
 
   useEffect(() => {
     if (open) {
-      cancelAnimation();
-      const overlay = overlayRef.current;
-      if (overlay) {
-        overlay.style.opacity = '0';
-        overlay.style.willChange = 'auto';
-      }
-      setPhase('idle');
+      stopSpotlight();
     }
-  }, [open, cancelAnimation, setPhase]);
+  }, [open, stopSpotlight]);
 
-  useEffect(() => {
-    return () => {
-      cancelAnimation();
-    };
-  }, [cancelAnimation]);
+  useEffect(() => stopSpotlight, [stopSpotlight]);
 
   const trigger = (
-    <div className="relative">
+    <div ref={wrapRef} className="newsletter-trigger-wrap relative">
+      <span className="newsletter-halo" aria-hidden="true" />
+      <span className="newsletter-ring" aria-hidden="true" />
       <Button
         ref={triggerRef}
         variant="outline"
-        className={cn('newsletter-trigger', animPhase !== 'idle' && 'newsletter-glow z-50')}
+        className="newsletter-trigger px-3"
         onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
+        onMouseLeave={stopSpotlight}
       >
-        <MailboxIcon className="newsletter-icon" />
+        <span className="newsletter-icon inline-flex">
+          <MailboxIcon />
+        </span>
         {t('footer.subscribe_newsletter')}
       </Button>
-      {animPhase === 'settled' && (
-        <span
-          className="click-it-text pointer-events-none absolute top-1/2 left-full z-50 flex items-center gap-1 whitespace-nowrap font-medium text-foreground text-xs"
-          aria-hidden="true"
-        >
-          <span className="click-it-arrow">←</span>
-          <span className="click-it-letters">
-            {t('footer.click_it')
-              .split('')
-              .map((char, i) => (
-                <span key={i} className="click-it-letter" style={{ animationDelay: `${200 + i * 60}ms` }}>
-                  {char}
-                </span>
-              ))}
-          </span>
+      <span
+        className="click-it-text pointer-events-none absolute top-1/2 left-full z-50 flex items-center gap-1 whitespace-nowrap font-medium text-foreground text-xs"
+        aria-hidden="true"
+      >
+        <span className="click-it-arrow">←</span>
+        <span className="click-it-letters">
+          {t('footer.click_it')
+            .split('')
+            .map((char, i) => (
+              <span key={i} className="click-it-letter" style={{ animationDelay: `${200 + i * 60}ms` }}>
+                {char}
+              </span>
+            ))}
         </span>
-      )}
+      </span>
     </div>
   );
 
-  const spotlight = hydrated && <div ref={overlayRef} className="newsletter-spotlight" aria-hidden="true" />;
+  const spotlight = hydrated && (
+    <canvas ref={attachCanvas} className="newsletter-spotlight" aria-hidden="true" tabIndex={-1} />
+  );
 
   const form = (
     <NewsletterForm

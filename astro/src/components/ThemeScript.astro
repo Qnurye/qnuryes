@@ -1,7 +1,9 @@
 <script is:inline>
   (() => {
     const media = matchMedia('(prefers-color-scheme: dark)');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const themes = ['light', 'dark', 'system'];
+    const root = document.documentElement;
 
     const readTheme = () => {
       try {
@@ -12,17 +14,44 @@
       }
     };
 
-    const applyTheme = (root, theme) => {
-      root.dataset.theme = theme;
-      root.classList.toggle('dark', theme === 'dark' || (theme === 'system' && media.matches));
+    const isDark = (theme) => theme === 'dark' || (theme === 'system' && media.matches);
+
+    const applyTheme = (target, theme) => {
+      target.dataset.theme = theme;
+      target.classList.toggle('dark', isDark(theme));
     };
 
     const syncTheme = () => {
       const theme = readTheme();
-      applyTheme(document.documentElement, theme);
+      applyTheme(root, theme);
       for (const option of document.querySelectorAll('[data-theme-option]')) {
         option.setAttribute('aria-checked', String(option.dataset.themeOption === theme));
       }
+    };
+
+    const revealOrigin = (option) => {
+      const popover = option.closest('[popover]');
+      const trigger = popover && document.querySelector(`[popovertarget="${popover.id}"]`);
+      const rect = (trigger || option).getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      return { x, y, radius };
+    };
+
+    const revealTheme = (option, update) => {
+      const { x, y, radius } = revealOrigin(option);
+      root.style.setProperty('--theme-x', `${x}px`);
+      root.style.setProperty('--theme-y', `${y}px`);
+      root.style.setProperty('--theme-r', `${radius}px`);
+      root.setAttribute('data-theme-transition', '');
+      const settle = () => {
+        root.removeAttribute('data-theme-transition');
+        root.style.removeProperty('--theme-x');
+        root.style.removeProperty('--theme-y');
+        root.style.removeProperty('--theme-r');
+      };
+      document.startViewTransition(update).finished.then(settle, settle);
     };
 
     syncTheme();
@@ -36,11 +65,20 @@
       if (!option) {
         return;
       }
+      const wasDark = root.classList.contains('dark');
       try {
         localStorage.setItem('theme', option.dataset.themeOption);
       } catch {}
-      syncTheme();
-      option.closest('[popover]')?.hidePopover();
+      const update = () => {
+        syncTheme();
+        option.closest('[popover]')?.hidePopover();
+      };
+      const animate = wasDark !== isDark(readTheme()) && 'startViewTransition' in document && !reducedMotion.matches;
+      if (animate) {
+        revealTheme(option, update);
+      } else {
+        update();
+      }
     });
   })();
 </script>
