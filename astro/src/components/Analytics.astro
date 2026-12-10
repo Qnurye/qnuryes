@@ -9,11 +9,36 @@ const isConfigured = (value: string | undefined, placeholder: string): value is 
 
 const gaId = isConfigured(GA_ID, PLACEHOLDER_GA_ID) ? GA_ID : undefined;
 const umamiId = isConfigured(UMAMI_ID, PLACEHOLDER_UMAMI_ID) ? UMAMI_ID : undefined;
-const gtagBootstrap =
-  gaId &&
-  `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config',${JSON.stringify(gaId)});`;
+
+const loaderParts: string[] = [];
+
+if (gaId) {
+  loaderParts.push(
+    `window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments)};window.gtag('js',new Date());window.gtag('config',${JSON.stringify(gaId)});`,
+  );
+}
+
+const deferredScripts: string[] = [];
+if (gaId) {
+  deferredScripts.push(
+    `var g=document.createElement('script');g.async=true;g.src=${JSON.stringify(`https://www.googletagmanager.com/gtag/js?id=${gaId}`)};document.head.appendChild(g);`,
+  );
+}
+if (umamiId) {
+  deferredScripts.push(
+    `var u=document.createElement('script');u.async=true;u.src='https://cloud.umami.is/script.js';u.dataset.websiteId=${JSON.stringify(umamiId)};document.head.appendChild(u);`,
+  );
+}
+
+if (deferredScripts.length > 0) {
+  loaderParts.push(
+    `var __loadAnalytics=function(){if(window.__analyticsLoaded)return;window.__analyticsLoaded=true;${deferredScripts.join('')}};` +
+      `var __scheduleAnalytics=function(){var ric=window.requestIdleCallback||function(cb){setTimeout(cb,1)};ric(__loadAnalytics,{timeout:2000})};` +
+      `if(document.readyState==='complete'){__scheduleAnalytics()}else{window.addEventListener('load',__scheduleAnalytics,{once:true})}`,
+  );
+}
+
+const bootstrap = loaderParts.length > 0 ? `(function(){${loaderParts.join('')}})();` : undefined;
 ---
 
-{gaId && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script>}
-{gtagBootstrap && <script is:inline set:html={gtagBootstrap}></script>}
-{umamiId && <script is:inline defer src="https://cloud.umami.is/script.js" data-website-id={umamiId}></script>}
+{bootstrap && <script is:inline set:html={bootstrap}></script>}

@@ -13,11 +13,21 @@ const enabled =
   <script>
     import { PUBLIC_SENTRY_DSN } from 'astro:env/client';
 
-    const scheduleIdle = window.requestIdleCallback ?? ((callback: () => void) => setTimeout(callback, 1));
+    const bootSentry = (): void => {
+      const scheduleIdle = window.requestIdleCallback ?? ((callback: () => void) => setTimeout(callback, 1));
+      scheduleIdle(
+        async () => {
+          const { initSentry } = await import('@/lib/sentry');
+          initSentry(PUBLIC_SENTRY_DSN);
+        },
+        { timeout: 3000 },
+      );
+    };
 
-    scheduleIdle(async () => {
-      const { initSentry } = await import('@/lib/sentry');
-      initSentry(PUBLIC_SENTRY_DSN);
-    });
+    if (document.readyState === 'complete') {
+      bootSentry();
+    } else {
+      window.addEventListener('load', bootSentry, { once: true });
+    }
   </script>
 )}
