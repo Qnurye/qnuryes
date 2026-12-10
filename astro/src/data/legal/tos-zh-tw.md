@@ -124,4 +124,4 @@
 
 如對本服務條款有任何疑問，請聯繫：
 
-**電子郵件**：contact@qnury.es
+**電子郵件**：<contact@qnury.es>

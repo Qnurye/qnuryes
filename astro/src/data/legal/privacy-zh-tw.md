@@ -174,4 +174,4 @@ qnury.es（以下簡稱「本站」）是由個人（Qnurye）營運的個人網
 
 如有任何隱私相關問題或需要行使你的權利，請聯繫：
 
-**電子郵件**：contact@qnury.es
+**電子郵件**：<contact@qnury.es>

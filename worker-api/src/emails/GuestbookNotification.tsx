@@ -1,5 +1,5 @@
-import { Body, Container, Head, Heading, Html, Link, Preview, Tailwind, Text } from '@react-email/components';
 import type React from 'react';
+import { Body, Container, Head, Heading, Html, Link, Preview, Tailwind, Text } from 'react-email';
 import Fonts from '@/emails/_components/Fonts';
 
 export interface GuestbookNotificationProps {

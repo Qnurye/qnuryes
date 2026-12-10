@@ -87,7 +87,7 @@ export class CommentHandler extends BaseHandler {
   }
 
   async getCommentReplies(c: Context): Promise<Response> {
-    const commentId = parseInt(c.req.param('id'), 10);
+    const commentId = this.getIdParam(c);
     if (Number.isNaN(commentId)) {
       return c.json({ code: ErrorCode.INVALID_COMMENT_ID }, 400);
     }
@@ -117,7 +117,7 @@ export class CommentHandler extends BaseHandler {
   }
 
   async getCommentById(c: Context): Promise<Response> {
-    const id = parseInt(c.req.param('id'), 10);
+    const id = this.getIdParam(c);
     if (Number.isNaN(id)) {
       return c.json({ code: ErrorCode.INVALID_COMMENT_ID }, 400);
     }

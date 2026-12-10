@@ -1,4 +1,3 @@
-// import spotlightjs from '@spotlightjs/astro';
 import process from 'node:process';
 import partytown from '@astrojs/partytown';
 import react from '@astrojs/react';
@@ -10,11 +9,16 @@ import { defineConfig, envField } from 'astro/config';
 import { loadEnv } from 'vite';
 import tomlI18n from './integrations/toml-i18n.ts';
 
-const { PUBLIC_SENTRY_DSN, SENTRY_AUTH_TOKEN, PUBLIC_BASE_URL, NODE_ENV, UMAMI_ID } = loadEnv(
+const { SENTRY_AUTH_TOKEN, PUBLIC_BASE_URL, NODE_ENV, UMAMI_ID } = loadEnv(
   process.env.NODE_ENV || 'development',
   process.cwd(),
   '',
 );
+
+const PLACEHOLDER_SENTRY_AUTH_TOKEN = 'sntrys_xxx';
+
+const uploadSourceMaps =
+  process.env.CI === 'true' && Boolean(SENTRY_AUTH_TOKEN) && SENTRY_AUTH_TOKEN !== PLACEHOLDER_SENTRY_AUTH_TOKEN;
 
 export default defineConfig({
   env: {
@@ -34,19 +38,16 @@ export default defineConfig({
   integrations: [
     react(),
     tomlI18n(),
-    // Passing DSN directly to sentry integration will be deprecated in the future
-    // https://docs.sentry.io/platforms/javascript/guides/astro/#astro-integration-setup
-    // However, it causes issue if I setup `sentry.client.config.js` and `sentry.server.config.js`.
-    // Maybe caused by the `loadEnv` function.
     sentry({
-      dsn: PUBLIC_SENTRY_DSN,
       enabled: NODE_ENV === 'production',
-      sourceMapsUploadOptions: {
-        project: 'qnuryes',
-        authToken: SENTRY_AUTH_TOKEN,
+      project: 'qnuryes',
+      telemetry: false,
+      authToken: uploadSourceMaps ? SENTRY_AUTH_TOKEN : undefined,
+      sourcemaps: {
+        upload: uploadSourceMaps,
+        delete: true,
       },
     }),
-    // spotlightjs(),
     sitemap({
       i18n: {
         defaultLocale: 'en',
@@ -71,10 +72,7 @@ export default defineConfig({
   i18n: {
     locales: ['en', 'zh-cn', 'zh-tw'],
     defaultLocale: 'en',
-    routing: {
-      fallbackType: 'rewrite',
-      redirectToDefaultLocale: true,
-    },
+    routing: 'manual',
     fallback: {
       'zh-tw': 'zh-cn',
     },

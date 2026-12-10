@@ -1,8 +1,7 @@
 ---
 import { getRelativeLocaleUrl } from 'astro:i18n';
-import { Markdown } from 'astro-remote';
-import { Vibrant } from 'node-vibrant/node';
-import sharp from 'sharp';
+import { renderMarkdown } from '@/lib/markdown';
+import { DEFAULT_PALETTE, getImagePalette } from '@/lib/palette';
 import { cn } from '@/lib/utils';
 
 const { title, description, date, cover, id, className } = Astro.props;
@@ -13,29 +12,7 @@ const formattedDate = new Intl.DateTimeFormat(Astro.currentLocale, {
   day: 'numeric',
 }).format(date);
 
-let p: { Vibrant?: { hex?: string; bodyTextColor?: string } } | undefined;
-if (cover) {
-  try {
-    // FIXME)) We need to deploy the site twice to get it correct
-    const response = await fetch(new URL(cover, import.meta.env.PUBLIC_BASE_URL));
-
-    const arrayBuffer = await response.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    p = await Vibrant.from(await sharp(buffer).toFormat('png').toBuffer()).getPalette();
-  } catch (e) {
-    console.warn('Error fetching vibrant palette:', e);
-    p = {
-      Vibrant: {
-        hex: 'var(--color-foreground)',
-        bodyTextColor: 'var(--color-background)',
-      },
-    };
-  }
-}
-
-const color = p?.Vibrant?.hex || 'var(--color-foreground)';
-const foregroundColor = p?.Vibrant?.bodyTextColor || 'var(--color-background)';
+const { color, foregroundColor } = cover ? await getImagePalette(cover) : DEFAULT_PALETTE;
 ---
 
 <a
@@ -69,7 +46,7 @@ const foregroundColor = p?.Vibrant?.bodyTextColor || 'var(--color-background)';
           {title}
         </p>
         <div class="grow overflow-hidden max-h-24 line-clamp-3">
-          <Markdown content={description} />
+          <Fragment set:html={renderMarkdown(description)} />
         </div>
         <p class="font-mono">{formattedDate}</p>
       </div>

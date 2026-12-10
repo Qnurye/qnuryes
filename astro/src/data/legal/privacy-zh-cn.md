@@ -174,4 +174,4 @@ qnury.es（以下简称"本站"）是由个人（Qnurye）运营的个人网站�
 
 如有任何隐私相关问题或需要行使你的权利，请联系：
 
-**邮箱**：contact@qnury.es
+**邮箱**：<contact@qnury.es>

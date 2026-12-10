@@ -1,31 +1,11 @@
 ---
-import { Markdown } from 'astro-remote';
-import { Vibrant } from 'node-vibrant/node';
-import sharp from 'sharp';
+import { renderMarkdown } from '@/lib/markdown';
+import { DEFAULT_PALETTE, getImagePalette } from '@/lib/palette';
 import { cn } from '@/lib/utils';
 
 const { name, description, avatar, url, className } = Astro.props;
 
-let p: { Vibrant?: { hex?: string; bodyTextColor?: string } } | undefined;
-try {
-  const response = await fetch(avatar);
-
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-
-  p = await Vibrant.from(await sharp(buffer).toFormat('png').toBuffer()).getPalette();
-} catch (e) {
-  console.warn('Error fetching vibrant palette:', (e as Error).message);
-  p = {
-    Vibrant: {
-      hex: 'var(--color-foreground)',
-      bodyTextColor: 'var(--color-background)',
-    },
-  };
-}
-
-const color = p?.Vibrant?.hex || 'var(--color-foreground)';
-const foregroundColor = p?.Vibrant?.bodyTextColor || 'var(--color-background)';
+const { color, foregroundColor } = avatar ? await getImagePalette(avatar) : DEFAULT_PALETTE;
 ---
 
 <a
@@ -57,7 +37,7 @@ const foregroundColor = p?.Vibrant?.bodyTextColor || 'var(--color-background)';
           {name}
         </p>
         <div class="grow overflow-hidden max-h-24 line-clamp-3">
-          <Markdown content={description} />
+          <Fragment set:html={renderMarkdown(description)} />
         </div>
         <p class="font-mono">{url}</p>
       </div>

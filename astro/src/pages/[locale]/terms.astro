@@ -1,8 +1,8 @@
 ---
-import { Markdown } from 'astro-remote';
 import AskAiExplain from '@/components/AskAiExplain.astro';
 import { loadTranslations } from '@/i18n';
 import Base from '@/layouts/Base.astro';
+import { renderMarkdown } from '@/lib/markdown';
 
 export { getI18nPaths as getStaticPaths } from '@/i18n';
 
@@ -28,7 +28,7 @@ const content = contentFiles[`../../data/legal/tos-${locale}.md`] || contentFile
     </header>
     <AskAiExplain documentType="terms" locale={locale} />
     <div class="prose max-w-none space-y-4">
-      <Markdown content={content} />
+      <Fragment set:html={renderMarkdown(content)} />
     </div>
   </article>
 </Base>

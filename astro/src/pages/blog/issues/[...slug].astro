@@ -1,28 +1,14 @@
 ---
-import { getCollection } from 'astro:content';
 import type { GetStaticPathsResult } from 'astro';
-import { getI18nPaths } from '@/i18n';
-import { dateToIssue } from '@/lib/utils';
+import { getIssues } from '@/lib/issues';
 
 export async function getStaticPaths(): Promise<GetStaticPathsResult> {
-  const issues = (await getCollection('blog')).reduce((acc, post) => {
-    const issue = dateToIssue(post.data.created_at);
+  const issues = await getIssues();
 
-    acc = acc || [];
-    acc.unshift(issue);
-    return acc;
-  }, [] as string[]);
-
-  return issues.flatMap((issue) =>
-    getI18nPaths().map((i18nPath) => ({
-      params: {
-        locale: i18nPath.params.locale,
-        slug: issue,
-      },
-      props: {
-        issue: issue,
-      },
-    })),
-  );
+  return issues.map((issue) => ({
+    params: {
+      slug: issue,
+    },
+  }));
 }
 ---

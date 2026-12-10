@@ -4,7 +4,7 @@ import { BaseHandler } from './base';
 
 export class LikeHandler extends BaseHandler {
   async likeComment(c: Context): Promise<Response> {
-    const id = parseInt(c.req.param('id'), 10);
+    const id = this.getIdParam(c);
     if (Number.isNaN(id)) {
       return c.json({ code: ErrorCode.INVALID_COMMENT_ID }, 400);
     }
@@ -48,7 +48,7 @@ export class LikeHandler extends BaseHandler {
   }
 
   async unlikeComment(c: Context): Promise<Response> {
-    const id = parseInt(c.req.param('id'), 10);
+    const id = this.getIdParam(c);
     if (Number.isNaN(id)) {
       return c.json({ code: ErrorCode.INVALID_COMMENT_ID }, 400);
     }

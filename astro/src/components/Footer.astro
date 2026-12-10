@@ -1,9 +1,9 @@
 ---
 import { Image } from 'astro:assets';
 import { getRelativeLocaleUrl } from 'astro:i18n';
-import { Markdown } from 'astro-remote';
 import tail from '@/assets/tail.svg';
 import { loadTranslations } from '@/i18n';
+import { renderInlineMarkdown } from '@/lib/markdown';
 import Newsletter from './Newsletter';
 
 const locale = Astro.currentLocale || 'en';
@@ -50,7 +50,7 @@ const t = await loadTranslations(locale);
         &copy; <span id="footer-year"></span> {t('footer.all_rights_reserved')}
       </span>
       <span class="font-mono">
-        <Markdown content={t('footer.credits')} />
+        <Fragment set:html={renderInlineMarkdown(t('footer.credits'))} />
       </span>
     </div>
   </div>

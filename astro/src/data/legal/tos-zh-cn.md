@@ -124,4 +124,4 @@
 
 如对本服务条款有任何疑问，请联系：
 
-**邮箱**：contact@qnury.es
+**邮箱**：<contact@qnury.es>
