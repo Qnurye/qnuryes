@@ -15,7 +15,8 @@
       "!**/.wrangler/",
       "!**/.worktrees/",
       "!**/packages/",
-      "!**/*.svg"
+      "!**/*.svg",
+      "!**/public/fonts/**/*.css"
     ]
   },
   "formatter": {

@@ -1,0 +1,46 @@
+<script is:inline>
+  (() => {
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    const themes = ['light', 'dark', 'system'];
+
+    const readTheme = () => {
+      try {
+        const stored = localStorage.getItem('theme');
+        return themes.includes(stored) ? stored : 'system';
+      } catch {
+        return 'system';
+      }
+    };
+
+    const applyTheme = (root, theme) => {
+      root.dataset.theme = theme;
+      root.classList.toggle('dark', theme === 'dark' || (theme === 'system' && media.matches));
+    };
+
+    const syncTheme = () => {
+      const theme = readTheme();
+      applyTheme(document.documentElement, theme);
+      for (const option of document.querySelectorAll('[data-theme-option]')) {
+        option.setAttribute('aria-checked', String(option.dataset.themeOption === theme));
+      }
+    };
+
+    syncTheme();
+    media.addEventListener('change', syncTheme);
+    addEventListener('storage', (event) => event.key === 'theme' && syncTheme());
+    document.addEventListener('DOMContentLoaded', syncTheme);
+    document.addEventListener('astro:before-swap', (event) => applyTheme(event.newDocument.documentElement, readTheme()));
+    document.addEventListener('astro:after-swap', syncTheme);
+    document.addEventListener('click', (event) => {
+      const option = event.target instanceof Element ? event.target.closest('[data-theme-option]') : null;
+      if (!option) {
+        return;
+      }
+      try {
+        localStorage.setItem('theme', option.dataset.themeOption);
+      } catch {}
+      syncTheme();
+      option.closest('[popover]')?.hidePopover();
+    });
+  })();
+</script>

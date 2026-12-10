@@ -1,6 +1,7 @@
 ---
 import GuestbookForm from '@/components/Guestbook/GuestbookForm';
 import GuestbookWall from '@/components/Guestbook/GuestbookWall';
+import { Toaster } from '@/components/ui/sonner';
 import { loadTranslations } from '@/i18n';
 import Base from '@/layouts/Base.astro';
 
@@ -26,4 +27,5 @@ const t = await loadTranslations(locale);
       <a href="mailto:me@qnury.es" class="underline">me@qnury.es</a>
     </p>
   </div>
+  <Toaster client:idle />
 </Base>

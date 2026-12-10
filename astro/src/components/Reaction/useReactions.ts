@@ -11,7 +11,7 @@ interface UseReactionsReturn {
   react: (emoji: ReactionEmoji) => void;
 }
 
-export function useReactions(postSlug: string, t: (key: string) => string): UseReactionsReturn {
+export function useReactions(postSlug: string, t: (key: 'reaction.error') => string): UseReactionsReturn {
   const [counts, setCounts] = useState<ReactionCounts | null>(null);
   const [loading, setLoading] = useState(true);
   const [rateLimited, setRateLimited] = useState(false);

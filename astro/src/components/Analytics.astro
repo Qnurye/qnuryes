@@ -1,0 +1,19 @@
+---
+import { GA_ID, UMAMI_ID } from 'astro:env/client';
+
+const PLACEHOLDER_GA_ID = 'G-XXXXXXXXXX';
+const PLACEHOLDER_UMAMI_ID = 'xxx-xxx-xxx';
+
+const isConfigured = (value: string | undefined, placeholder: string): value is string =>
+  import.meta.env.PROD && Boolean(value) && value !== placeholder;
+
+const gaId = isConfigured(GA_ID, PLACEHOLDER_GA_ID) ? GA_ID : undefined;
+const umamiId = isConfigured(UMAMI_ID, PLACEHOLDER_UMAMI_ID) ? UMAMI_ID : undefined;
+const gtagBootstrap =
+  gaId &&
+  `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config',${JSON.stringify(gaId)});`;
+---
+
+{gaId && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script>}
+{gtagBootstrap && <script is:inline set:html={gtagBootstrap}></script>}
+{umamiId && <script is:inline defer src="https://cloud.umami.is/script.js" data-website-id={umamiId}></script>}

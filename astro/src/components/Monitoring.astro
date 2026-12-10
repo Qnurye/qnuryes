@@ -1,0 +1,23 @@
+---
+import { PUBLIC_SENTRY_DSN } from 'astro:env/client';
+
+const PLACEHOLDER_DSN_PREFIX = 'https://xxx';
+
+const enabled =
+  import.meta.env.PROD &&
+  PUBLIC_SENTRY_DSN.startsWith('https://') &&
+  !PUBLIC_SENTRY_DSN.startsWith(PLACEHOLDER_DSN_PREFIX);
+---
+
+{enabled && (
+  <script>
+    import { PUBLIC_SENTRY_DSN } from 'astro:env/client';
+
+    const scheduleIdle = window.requestIdleCallback ?? ((callback: () => void) => setTimeout(callback, 1));
+
+    scheduleIdle(async () => {
+      const { initSentry } = await import('@/lib/sentry');
+      initSentry(PUBLIC_SENTRY_DSN);
+    });
+  </script>
+)}

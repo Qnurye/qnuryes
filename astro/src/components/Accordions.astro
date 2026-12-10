@@ -1,0 +1,41 @@
+---
+import { ChevronDownIcon } from 'lucide-react';
+import { renderInlineMarkdown, renderMarkdown } from '@/lib/markdown';
+import { cn } from '@/lib/utils';
+
+interface Props {
+  name: string;
+  className?: string;
+  accordions: Array<{
+    title: string;
+    content: string;
+  }>;
+}
+
+const { name, className, accordions } = Astro.props;
+---
+
+<div class={cn('prose max-w-prose', className)}>
+  {accordions.map(({ title, content }) => (
+    <details name={name} class="accordion group border-b last:border-b-0">
+      <summary
+        data-umami-event="accordion_toggle"
+        data-umami-event-title={title}
+        class={cn(
+          'flex flex-1 cursor-pointer list-none items-start justify-between gap-4 rounded-md py-4 text-left',
+          'font-medium text-sm outline-none transition-all hover:underline focus-visible:border-ring',
+          'focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden',
+        )}
+      >
+        <span class="text-pretty leading-relaxed" set:html={renderInlineMarkdown(title)} />
+        <ChevronDownIcon
+          className={cn(
+            'pointer-events-none size-4 shrink-0 translate-y-0.5 text-muted-foreground',
+            'transition-transform duration-200 group-open:rotate-180',
+          )}
+        />
+      </summary>
+      <div class="pt-0 pb-4 text-sm" set:html={renderMarkdown(content)} />
+    </details>
+  ))}
+</div>

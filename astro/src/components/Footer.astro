@@ -2,18 +2,19 @@
 import { Image } from 'astro:assets';
 import { getRelativeLocaleUrl } from 'astro:i18n';
 import tail from '@/assets/tail.svg';
-import { loadTranslations } from '@/i18n';
+import { loadTranslations, pickMessages } from '@/i18n';
 import { renderInlineMarkdown } from '@/lib/markdown';
-import Newsletter from './Newsletter';
+import Newsletter, { NEWSLETTER_MESSAGE_KEYS } from './Newsletter';
 
 const locale = Astro.currentLocale || 'en';
 const t = await loadTranslations(locale);
+const newsletterMessages = pickMessages(t, NEWSLETTER_MESSAGE_KEYS);
 ---
 
 <footer class="pt-8 px-2 mt-16 flex flex-col gap-4 border-t">
   <div class="flex flex-col sm:flex-row justify-between gap-6">
     <div class="flex flex-col gap-4 items-start">
-      <Newsletter locale={locale} client:load />
+      <Newsletter locale={locale} messages={newsletterMessages} client:visible />
       <div class="flex gap-4 text-xs text-muted-foreground">
         <a
           href={`/${locale}/rss.xml`}
@@ -47,7 +48,7 @@ const t = await loadTranslations(locale);
     </div>
     <div class="flex flex-col items-start sm:items-end sm:justify-end gap-1 text-sm">
       <span class="flex gap-1 text-xs text-muted-foreground items-center">
-        &copy; <span id="footer-year"></span> {t('footer.all_rights_reserved')}
+        &copy; <span id="footer-year">{new Date().getFullYear()}</span> {t('footer.all_rights_reserved')}
       </span>
       <span class="font-mono">
         <Fragment set:html={renderInlineMarkdown(t('footer.credits'))} />
@@ -277,5 +278,12 @@ const t = await loadTranslations(locale);
 </style>
 
 <script>
-  document.getElementById('footer-year')!.textContent = new Date().getFullYear().toString();
+  import { onPageReady } from '@/lib/lifecycle';
+
+  onPageReady(() => {
+    const year = document.getElementById('footer-year');
+    if (year) {
+      year.textContent = new Date().getFullYear().toString();
+    }
+  });
 </script>

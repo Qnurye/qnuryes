@@ -16,6 +16,13 @@ export const getLanguageNameFromLocale = (locale: string): string => {
   return locales[locale as keyof typeof locales];
 };
 
+export const localizePath = (pathname: string, fromLocale: string, toLocale: string): string => {
+  const prefix = `/${fromLocale}`;
+  const hasPrefix = pathname === prefix || pathname.startsWith(`${prefix}/`);
+  const rest = hasPrefix ? pathname.slice(prefix.length) : pathname;
+  return `/${toLocale}${rest || '/'}`;
+};
+
 export const getI18nPaths = (): GetStaticPathsResult =>
   Object.keys(locales).map((locale) => ({
     params: { locale },
@@ -43,6 +50,13 @@ export function getTranslationValue(obj: Translations, key: string): string {
 export interface InterpolationValues {
   [key: string]: string | number;
 }
+
+export type Translator = (key: string, values?: InterpolationValues) => string;
+
+export type Messages<TKey extends string> = Record<TKey, string>;
+
+export const pickMessages = <TKey extends string>(t: Translator, keys: readonly TKey[]): Messages<TKey> =>
+  Object.fromEntries(keys.map((key) => [key, t(key)])) as Messages<TKey>;
 
 export async function loadTranslations(
   locale: string | undefined,

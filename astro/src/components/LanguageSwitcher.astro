@@ -1,0 +1,65 @@
+---
+import { CheckIcon, LanguagesIcon } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
+import { getLanguageNameFromLocale, localizePath } from '@/i18n';
+import { cn } from '@/lib/utils';
+
+interface Props {
+  id: string;
+  label: string;
+  locales: string[];
+}
+
+const { id, label, locales } = Astro.props;
+const currentLocale = Astro.currentLocale || 'en';
+const menuId = `language-menu-${id}`;
+const anchorName = `--language-switcher-${id}`;
+const options = locales.map((locale) => ({
+  locale,
+  name: getLanguageNameFromLocale(locale),
+  href: localizePath(Astro.url.pathname, currentLocale, locale),
+  current: locale === currentLocale,
+}));
+---
+
+<button
+  type="button"
+  popovertarget={menuId}
+  aria-haspopup="menu"
+  aria-label={label}
+  class={cn(
+    buttonVariants({ variant: 'outline', size: 'sm' }),
+    'w-fit justify-between gap-1 border-contrast transition-colors hover:bg-contrast hover:text-contrast-foreground',
+  )}
+  style={`anchor-name: ${anchorName}`}
+>
+  <LanguagesIcon className="size-4" />
+  {getLanguageNameFromLocale(currentLocale)}
+</button>
+<nav
+  id={menuId}
+  popover="auto"
+  aria-label={label}
+  class="anchored-popover min-w-[8rem] rounded border border-foreground bg-popover p-1 font-sans text-popover-foreground shadow-md"
+  style={`position-anchor: ${anchorName}`}
+>
+  {options.map(({ locale, name, href, current }) => (
+    <a
+      href={href}
+      hreflang={locale}
+      lang={locale}
+      aria-current={current ? 'page' : undefined}
+      data-umami-event="nav_locale_change"
+      data-umami-event-from={currentLocale}
+      data-umami-event-to={locale}
+      class={cn(
+        'relative flex cursor-pointer select-none items-center gap-2 rounded-xs px-2 py-1.5 text-sm no-underline',
+        'outline-hidden hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent',
+        'focus-visible:text-accent-foreground',
+      )}
+    >
+      <span>{name}</span>
+      {current && <CheckIcon className="ml-auto size-4 shrink-0" />}
+    </a>
+  ))}
+</nav>

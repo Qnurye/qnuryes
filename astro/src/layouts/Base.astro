@@ -1,9 +1,12 @@
 ---
 import '@/styles/global.css';
-import GoogleAnalytics from '@astro-kits/google-analytics';
+import { Font } from 'astro:assets';
+import { ClientRouter } from 'astro:transitions';
+import Analytics from '@/components/Analytics.astro';
 import Footer from '@/components/Footer.astro';
+import Monitoring from '@/components/Monitoring.astro';
 import Nav from '@/components/Nav.astro';
-import { Toaster } from '@/components/ui/sonner';
+import ThemeScript from '@/components/ThemeScript.astro';
 import { stripMarkdown } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 
@@ -69,6 +72,9 @@ const alternateLocales = Object.entries(ogLocaleMap)
 
 // All locales for hreflang
 const allLocales = ['en', 'zh-cn', 'zh-tw'];
+
+const cjkStylesheets = ['/fonts/lxgw-neo-xihei/result.css', '/fonts/genryumin/result.css'];
+const loadsCjkFonts = currentLocale === 'zh-cn' || currentLocale === 'zh-tw';
 ---
 
 <!doctype html>
@@ -82,32 +88,27 @@ const allLocales = ['en', 'zh-cn', 'zh-tw'];
     <meta name="generator" content={Astro.generator} />
     {noIndex && <meta name="robots" content="noindex, nofollow" />}
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Arvo:ital,wght@0,400;0,700;1,400;1,700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=Baskervville:ital@0;1&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.cn" />
-    <link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin />
-    <link
-      href="https://fonts.googleapis.cn/css2?family=Arvo:ital,wght@0,400;0,700;1,400;1,700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=Baskervville:ital@0;1&display=swap"
-      rel="stylesheet"
-    />
-    <!-- CJK fonts: self-hosted -->
-    <link rel="stylesheet" href="/fonts/lxgw-neo-xihei/result.css" />
-    <link rel="stylesheet" href="/fonts/genryumin/result.css" />
-    <!-- Maple Mono CN -->
-    <link rel="stylesheet" href="https://chinese-fonts-cdn.deno.dev/packages/maple-mono-cn/dist/MapleMono-CN-Regular/result.css" />
+    <ThemeScript />
 
-    <link
-      rel="preload"
-      href="https://cdn.jsdelivr.net/fontsource/fonts/maple-mono@latest/latin-400-normal.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
+    <!-- Fonts -->
+    <Font cssVariable="--font-arvo" preload={[{ weight: 700, style: 'italic' }]} />
+    <Font cssVariable="--font-ibm-plex-sans" preload={[{ weight: 400, style: 'normal' }]} />
+    <Font cssVariable="--font-baskervville" preload={[{ weight: 400, style: 'normal' }]} />
+    <Font cssVariable="--font-maple-mono" />
+    {loadsCjkFonts && cjkStylesheets.map((href) => (
+      <link
+        rel="preload"
+        as="style"
+        href={href}
+        onload="this.onload=null;this.rel='stylesheet'"
+        data-astro-transition-persist={href}
+      />
+    ))}
+    {loadsCjkFonts && (
+      <noscript>
+        {cjkStylesheets.map((href) => <link rel="stylesheet" href={href} />)}
+      </noscript>
+    )}
 
     <!-- SEO -->
     <meta name="author" content={author} />
@@ -174,8 +175,9 @@ const allLocales = ['en', 'zh-cn', 'zh-tw'];
     <!-- Structured Data -->
     <slot name="jsonLd" />
 
-    <!-- Google tag (gtag.js) -->
-    <GoogleAnalytics />
+    <ClientRouter />
+    <Analytics />
+    <Monitoring />
 
   </head>
   <body class="px-1 sm:px-2 md:px-4 lg:px-8 size-full">
@@ -184,24 +186,32 @@ const allLocales = ['en', 'zh-cn', 'zh-tw'];
       <slot />
     </main>
     <Footer />
-    <Toaster client:load />
-    <script is:inline>
-      const getThemePreference = () => {
-        if (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) {
-          return localStorage.getItem('theme');
-        }
-        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      };
-      const isDark = getThemePreference() === 'dark';
-      document.documentElement.classList[isDark ? 'add' : 'remove']('dark');
+    <script>
+      import { observeUntilAborted, onPageReady } from '@/lib/lifecycle';
 
-      if (typeof localStorage !== 'undefined') {
-        const observer = new MutationObserver(() => {
-          const isDark = document.documentElement.classList.contains('dark');
-          localStorage.setItem('theme', isDark ? 'dark' : 'light');
-        });
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-      }
+      onPageReady((signal) => {
+        const targets = document.querySelectorAll('[data-animate]');
+        if (!targets.length) {
+          return;
+        }
+
+        const animateObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('animated');
+                animateObserver.unobserve(entry.target);
+              }
+            }
+          },
+          { threshold: 0.1, rootMargin: '0px 0px -50px 0px' },
+        );
+
+        observeUntilAborted(animateObserver, signal);
+        for (const target of targets) {
+          animateObserver.observe(target);
+        }
+      });
     </script>
   </body>
 </html>
