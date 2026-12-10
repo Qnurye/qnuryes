@@ -3,6 +3,8 @@ name: preview astro
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -10,6 +12,7 @@ permissions:
 
 jobs:
   preview-astro:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     environment: preview
     runs-on: ubuntu-latest
     steps:
@@ -46,5 +49,5 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: "astro"
-          command: pages deploy ./dist --project-name=${{ secrets.CLOUDFLARE_ASTRO_PROJECT_NAME }} --branch=main
+          command: pages deploy ./dist --project-name=${{ secrets.CLOUDFLARE_ASTRO_PROJECT_NAME }} --branch=${{ github.head_ref || github.ref_name }}
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
